@@ -3,113 +3,102 @@
     <div class="admin-header-card">
       <div class="admin-meta">
         <div>
-          <h2 class="admin-title">صلاحية مقيدة</h2>
-          <p class="admin-desc">إضافة وإدارة الأخصائيين متاحة فقط لمدير المنظومة ({{ adminName }}).</p>
+          <h2 class="admin-title">{{ lang.t('admin.restrictedTitle') }}</h2>
+          <p class="admin-desc">{{ lang.t('admin.restrictedDesc', { name: adminName }) }}</p>
         </div>
       </div>
     </div>
   } @else {
-    <!-- Admin Header Card -->
     <div class="admin-header-card">
       <div class="admin-meta">
-        <div class="admin-badge-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+        <div class="admin-badge-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <line x1="19" y1="8" x2="19" y2="14"></line>
+            <line x1="22" y1="11" x2="16" y2="11"></line>
           </svg>
         </div>
-        <div>
-          <div class="admin-name-row">
-            <h2 class="admin-title">الأخصائيون</h2>
-            <span class="admin-badge">{{ adminName }}</span>
-          </div>
+        <div class="admin-name-row">
+          <h2 class="admin-title">{{ lang.t('admin.title') }}</h2>
+          <span class="badge badge-primary"><bdi>{{ adminName }}</bdi></span>
         </div>
       </div>
 
       <div class="admin-actions">
         <button type="button" class="btn btn-primary" (click)="openAddModal()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="mini-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="mini-icon">
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
           </svg>
-          <span>إضافة أخصائي</span>
+          <span>{{ lang.t('admin.addBtn') }}</span>
         </button>
       </div>
     </div>
 
-    <!-- Specialists List -->
     <div class="section-meta-row">
-      <h3 class="section-title">الأخصائيون ({{ dataService.specialists().length }})</h3>
+      <h3 class="section-title tabular-nums">{{ lang.t('admin.title') }} ({{ dataService.specialists().length }})</h3>
     </div>
 
     @if (dataService.specialists().length === 0) {
       <div class="admin-header-card">
-        <p class="admin-desc">لا يوجد أخصائيون مسجلون.</p>
+        <p class="admin-desc">{{ lang.t('admin.empty') }}</p>
       </div>
     } @else {
       <div class="specialists-grid">
         @for (spec of dataService.specialists(); track spec.id) {
           <div class="specialist-card">
             <div class="spec-top">
-              <div class="spec-avatar">
-                {{ spec.name.charAt(0) }}
-              </div>
+              <div class="spec-avatar">{{ spec.name.charAt(0) }}</div>
               <div class="spec-info">
-                <h4 class="spec-name">{{ spec.name }}</h4>
+                <h4 class="spec-name"><bdi>{{ spec.name }}</bdi></h4>
                 @if (spec.specialty) {
                   <span class="spec-specialty">{{ spec.specialty }}</span>
                 }
                 @if (spec.phone) {
-                  <span class="spec-phone" dir="ltr">{{ spec.phone }}</span>
+                  <span class="spec-phone tabular-nums" dir="ltr">{{ spec.phone }}</span>
                 }
               </div>
             </div>
 
             <div class="spec-status-box">
-              <span class="status-title">الحساب:</span>
+              <span class="status-title">{{ lang.t('admin.account') }}</span>
               @if (spec.isPasswordSet) {
-                <span class="status-chip chip-success">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                  مفعّل
-                </span>
+                <span class="badge badge-success">{{ lang.t('admin.active') }}</span>
               } @else {
-                <span class="status-chip chip-pending">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="12" y1="8" x2="12" y2="12"></line>
-                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                  </svg>
-                  بانتظار تعيين كلمة المرور
-                </span>
+                <span class="badge badge-warning">{{ lang.t('admin.pendingPassword') }}</span>
               }
             </div>
 
             <div class="spec-metrics-row">
               <div class="metric-col">
-                <span class="metric-val">{{ getSpecialistChildrenCount(spec.id) }}</span>
-                <span class="metric-lbl">أطفال</span>
+                <span class="metric-val tabular-nums">{{ getSpecialistChildrenCount(spec.id) }}</span>
+                <span class="metric-lbl">{{ lang.t('common.children') }}</span>
               </div>
               <div class="metric-col">
-                <span class="metric-val">{{ getSpecialistSessionsCount(spec.id) }}</span>
-                <span class="metric-lbl">جلسات</span>
+                <span class="metric-val tabular-nums">{{ getSpecialistSessionsCount(spec.id) }}</span>
+                <span class="metric-lbl">{{ lang.t('common.sessions') }}</span>
               </div>
             </div>
 
             @if (spec.createdAt) {
               <div class="spec-created-row">
-                <span class="created-lbl">تاريخ الإضافة:</span>
+                <span class="created-lbl">{{ lang.t('admin.addedDate') }}</span>
                 <span class="created-val">{{ formatDate(spec.createdAt) }}</span>
               </div>
             }
 
             <div class="spec-card-actions">
-              <button type="button" class="btn btn-secondary btn-sm text-danger" (click)="deleteSpecialist(spec)" title="حذف">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mini-icon">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm text-danger"
+                (click)="deleteSpecialist(spec)"
+                [title]="lang.t('common.delete')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="mini-icon">
                   <polyline points="3 6 5 6 21 6"></polyline>
                   <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                 </svg>
-                <span>حذف</span>
+                <span>{{ lang.t('common.delete') }}</span>
               </button>
             </div>
           </div>
@@ -117,18 +106,22 @@
       </div>
     }
 
-    <!-- Add Specialist Modal -->
     @if (showAddModal()) {
       <div class="modal-overlay" (click)="closeAddModal()">
         <div class="modal-card" (click)="$event.stopPropagation()">
           <div class="modal-header">
-            <h3 class="modal-title">إضافة أخصائي</h3>
-            <button type="button" class="close-modal-btn" (click)="closeAddModal()">&times;</button>
+            <h3 class="modal-title">{{ lang.t('admin.modalTitle') }}</h3>
+            <button type="button" class="close-modal-btn" (click)="closeAddModal()" [attr.aria-label]="lang.t('common.close')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
           </div>
 
           <form (ngSubmit)="addSpecialist()" class="modal-form">
             <div class="form-group">
-              <label class="form-label">الاسم *</label>
+              <label class="form-label">{{ lang.t('admin.nameLabel') }}</label>
               <input
                 type="text"
                 class="form-control"
@@ -136,45 +129,45 @@
                 (ngModelChange)="newSpecName.set($event)"
                 name="name"
                 required
-                placeholder="الاسم" />
+                [placeholder]="lang.t('children.namePlaceholder')" />
             </div>
 
             <div class="form-group">
-              <label class="form-label">التخصص</label>
+              <label class="form-label">{{ lang.t('admin.specialtyLabel') }}</label>
               <input
                 type="text"
                 class="form-control"
                 [ngModel]="newSpecSpecialty()"
                 (ngModelChange)="newSpecSpecialty.set($event)"
                 name="specialty"
-                placeholder="التخصص" />
+                [placeholder]="lang.t('admin.specialtyLabel')" />
             </div>
 
             <div class="form-group">
-              <label class="form-label">رقم الهاتف</label>
+              <label class="form-label">{{ lang.t('admin.phoneLabel') }}</label>
               <input
                 type="tel"
-                class="form-control"
+                class="form-control ltr-input"
                 [ngModel]="newSpecPhone()"
                 (ngModelChange)="newSpecPhone.set($event)"
                 name="phone"
                 dir="ltr"
-                placeholder="الهاتف" />
+                [placeholder]="lang.t('children.phonePlaceholder')" />
             </div>
 
             <div class="form-group">
-              <label class="form-label">تاريخ الإضافة</label>
+              <label class="form-label">{{ lang.t('admin.addedDate') }}</label>
               <input
                 type="date"
-                class="form-control"
+                class="form-control tabular-nums"
                 [ngModel]="newSpecCreatedAt()"
                 (ngModelChange)="newSpecCreatedAt.set($event)"
                 name="createdAt" />
             </div>
 
             <div class="modal-footer">
-              <button type="button" class="btn btn-secondary" (click)="closeAddModal()">إلغاء</button>
-              <button type="submit" class="btn btn-primary">إضافة</button>
+              <button type="button" class="btn btn-secondary" (click)="closeAddModal()">{{ lang.t('common.cancel') }}</button>
+              <button type="submit" class="btn btn-primary">{{ lang.t('common.add') }}</button>
             </div>
           </form>
         </div>

@@ -8,6 +8,20 @@ export interface Specialist {
   createdAt: string;
 }
 
+export interface CoverChildProfile {
+  name: string;
+  age: number;
+  diagnosis: string;
+  guardianName: string;
+  guardianPhone: string;
+  sessionPrice?: number;
+  scheduleDays?: string[];
+  sessionDurationMinutes?: number;
+  defaultStartTime?: string;
+  defaultEndTime?: string;
+  notes?: string;
+}
+
 export interface Child {
   id: string;
   name: string;
@@ -17,11 +31,12 @@ export interface Child {
   guardianPhone: string;
   specialistId: string;
   sessionPrice?: number;
-  scheduleDays?: string[]; // e.g. ['السبت', 'الإثنين', 'الأربعاء']
-  sessionDurationMinutes?: number; // مدة الجلسة بالدقائق مثلاً 45
-  defaultStartTime?: string;       // وقت البدء المعتاد بصيغة "10:00"
-  defaultEndTime?: string;         // وقت الانتهاء المعتاد بصيغة "10:45"
+  scheduleDays?: string[]; // Canonical Arabic day names: 'السبت'..'الجمعة'
+  sessionDurationMinutes?: number;
+  defaultStartTime?: string; // "HH:mm"
+  defaultEndTime?: string;   // "HH:mm"
   notes?: string;
+  sortOrder?: number;
   createdAt: string;
 }
 
@@ -38,12 +53,13 @@ export interface SessionRecord {
   date: string; // format YYYY-MM-DD
   status: AttendanceStatus;
   price?: number;
-  startTime?: string;       // وقت بدء الجلسة بصيغة "10:00"
-  endTime?: string;         // وقت انتهاء الجلسة بصيغة "10:45"
-  durationMinutes?: number; // مدة الجلسة بالدقائق
+  startTime?: string;       // "HH:mm"
+  endTime?: string;         // "HH:mm"
+  durationMinutes?: number;
   isCover?: boolean;
   coveredSpecialistName?: string;
   coveredSpecialistId?: string;
+  coverChildData?: CoverChildProfile; // For extra cover-only child not in permanent Children list
   notes?: string;
   createdAt: string;
 }

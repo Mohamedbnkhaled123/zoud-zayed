@@ -1,123 +1,123 @@
 .auth-overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(15, 23, 42, 0.7);
-  backdrop-filter: blur(6px);
+  background-color: rgba(15, 23, 42, 0.55);
   z-index: 10001;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: 16px;
 }
 
 .auth-dialog-card {
-  background-color: var(--bg-surface-elevated);
+  background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xl);
   width: 100%;
-  max-width: 440px;
+  max-width: 420px;
   box-shadow: var(--shadow-xl);
-  animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   overflow: hidden;
 }
 
 .auth-top {
-  padding: 1.5rem 1.5rem 1.25rem;
+  padding: 20px;
   text-align: center;
   position: relative;
-  background-color: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .auth-logo-badge {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-lg);
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
   background-color: var(--color-primary);
   color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 0.65rem;
+  margin-bottom: 8px;
 
   svg {
-    width: 26px;
-    height: 26px;
+    width: 20px;
+    height: 20px;
   }
 }
 
 .auth-heading {
-  font-size: 1.25rem;
-  font-weight: 800;
+  font-size: 1.15rem;
+  font-weight: 600;
   color: var(--text-primary);
-  margin: 0;
 }
 
 .btn-close-auth {
   position: absolute;
-  top: 1rem;
-  left: 1rem;
-  background: none;
+  top: 14px;
+  inset-inline-end: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: transparent;
   border: none;
-  font-size: 1.75rem;
   color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  line-height: 1;
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
 
   &:hover {
+    background-color: var(--bg-surface-subtle);
     color: var(--text-primary);
   }
 }
 
 .auth-body {
-  padding: 1.5rem;
+  padding: 20px;
 }
 
 .current-session-banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 12px;
   background-color: var(--bg-primary-soft);
   border: 1px solid var(--border-primary);
   border-radius: var(--radius-md);
-  padding: 0.65rem 0.85rem;
-  margin-bottom: 1.25rem;
-  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin-bottom: 16px;
 }
 
 .session-user-details {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  font-size: 0.82rem;
+  gap: 2px;
 }
 
 .session-lbl {
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.76rem;
 }
 
 .session-user-name {
   color: var(--color-primary);
-  font-weight: 700;
-}
-
-.logout-btn {
-  font-size: 0.75rem;
-  padding: 0.25rem 0.6rem;
+  font-weight: 600;
+  font-size: 0.9rem;
 }
 
 .field-wrap {
-  margin-bottom: 1.25rem;
+  margin-bottom: 16px;
 }
 
 .field-label {
   display: block;
-  font-size: 0.88rem;
-  font-weight: 600;
+  font-size: 0.85rem;
+  font-weight: 500;
   color: var(--text-secondary);
-  margin-bottom: 0.4rem;
+  margin-bottom: 6px;
 }
 
 .input-icon-box {
@@ -128,56 +128,34 @@
 
 .input-icon {
   position: absolute;
-  left: 0.85rem;
-  width: 18px;
-  height: 18px;
+  inset-inline-start: 12px;
+  width: 16px;
+  height: 16px;
   color: var(--text-muted);
   pointer-events: none;
 }
 
-.form-control {
-  width: 100%;
-  padding: 0.7rem 0.85rem 0.7rem 2.5rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background-color: var(--bg-surface);
-  color: var(--text-primary);
-  font-size: 0.95rem;
-  transition: all var(--transition-fast);
-
-  &:focus {
-    outline: none;
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
-  }
+.auth-input {
+  padding-inline-start: 38px;
 }
 
 .error-banner {
-  padding: 0.65rem 0.85rem;
+  padding: 10px 12px;
   border-radius: var(--radius-md);
-  background-color: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background-color: var(--color-danger-bg);
+  border: 1px solid var(--color-danger-border);
   color: var(--color-danger);
-  font-size: 0.82rem;
-  font-weight: 600;
-  margin-bottom: 1rem;
+  font-size: 0.84rem;
+  font-weight: 500;
+  margin-bottom: 16px;
   text-align: center;
 }
 
 .btn-block {
   width: 100%;
-  padding: 0.75rem;
-  font-size: 1rem;
-  font-weight: 700;
+  padding: 10px 16px;
 }
 
-@keyframes popIn {
-  from {
-    opacity: 0;
-    transform: scale(0.96) translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
+.text-danger {
+  color: var(--color-danger);
 }

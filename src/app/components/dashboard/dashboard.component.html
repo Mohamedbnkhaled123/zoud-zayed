@@ -1,289 +1,183 @@
 <div class="dashboard-page">
-  <!-- Welcome Banner -->
-  <div class="welcome-banner">
-    <div class="banner-text">
-      <h2 class="welcome-title">لوحة التحليل</h2>
-      <p class="welcome-subtitle">{{ formattedToday }}</p>
-    </div>
-  </div>
-
-  <!-- Summary KPI Cards -->
-  <div class="kpi-grid">
-    <!-- 1. Total Children -->
-    <div class="kpi-card">
-      <div class="kpi-icon-box bg-blue-subtle">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-          <circle cx="9" cy="7" r="4"></circle>
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-        </svg>
-      </div>
-      <div class="kpi-info">
-        <span class="kpi-label">إجمالي الأطفال</span>
-        <span class="kpi-value">{{ totalChildren() }}</span>
-      </div>
+  <!-- Monthly Header & Month/Year Selector -->
+  <div class="analytics-header-card">
+    <div class="header-title-block">
+      <h2 class="page-title">{{ lang.t('dash.title') }}</h2>
+      <p class="page-subtitle tabular-nums">{{ selectedMonthLabel() }} {{ selectedYear() }}</p>
     </div>
 
-    <!-- 2. Today's Sessions -->
-    <div class="kpi-card">
-      <div class="kpi-icon-box bg-green-subtle">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10"></circle>
-          <polyline points="12 6 12 12 14 14"></polyline>
+    <div class="month-selector-bar">
+      <button
+        type="button"
+        class="nav-arrow-btn"
+        (click)="prevMonth()"
+        [title]="lang.t('days.prevMonth')"
+        [attr.aria-label]="lang.t('days.prevMonth')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="icon-directional">
+          <polyline points="15 18 9 12 15 6"></polyline>
         </svg>
-      </div>
-      <div class="kpi-info">
-        <span class="kpi-label">جلسات اليوم</span>
-        <span class="kpi-value">{{ todaySessions().length }}</span>
-      </div>
-    </div>
+      </button>
 
-    <!-- 3. Attendance Rate -->
-    <div class="kpi-card">
-      <div class="kpi-icon-box bg-indigo-subtle">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-          <polyline points="22 4 12 14.01 9 11.01"></polyline>
-        </svg>
-      </div>
-      <div class="kpi-info">
-        <span class="kpi-label">جلسات الحضور</span>
-        <span class="kpi-value">{{ totalAttendedSessions() }}</span>
-        <span class="kpi-sub">{{ attendanceRate() }}%</span>
-      </div>
-    </div>
-
-    <!-- 4. Session Accounts -->
-    <div class="kpi-card highlight-kpi">
-      <div class="kpi-icon-box bg-gold-subtle">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="12" y1="1" x2="12" y2="23"></line>
-          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-        </svg>
-      </div>
-      <div class="kpi-info">
-        <span class="kpi-label">حسابات الجلسات</span>
-        @if (isPriceCalculationEnabled()) {
-          @if (sessionPrice() > 0) {
-            <span class="kpi-value text-primary-strong">{{ formattedEarnings() }}</span>
-          } @else {
-            <span class="kpi-value text-primary-strong">{{ totalAttendedSessions() }} جلسة</span>
-          }
-        } @else {
-          <span class="kpi-value text-muted">-</span>
+      <select
+        class="form-control month-select"
+        [ngModel]="selectedMonth()"
+        (ngModelChange)="onMonthSelect($event)"
+        [attr.aria-label]="lang.t('dash.monthLabel')">
+        @for (m of monthOptions(); track m.index) {
+          <option [value]="m.index">{{ m.label }}</option>
         }
-      </div>
+      </select>
+
+      <select
+        class="form-control year-select tabular-nums"
+        [ngModel]="selectedYear()"
+        (ngModelChange)="onYearSelect($event)"
+        [attr.aria-label]="lang.t('dash.yearLabel')">
+        @for (y of yearOptions(); track y) {
+          <option [value]="y">{{ y }}</option>
+        }
+      </select>
+
+      <button
+        type="button"
+        class="nav-arrow-btn"
+        (click)="nextMonth()"
+        [title]="lang.t('days.nextMonth')"
+        [attr.aria-label]="lang.t('days.nextMonth')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="icon-directional">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
+
+      @if (!isCurrentMonthSelected()) {
+        <button type="button" class="btn btn-outline btn-sm" (click)="goToCurrentMonth()">
+          {{ lang.t('dash.currentMonthBtn') }}
+        </button>
+      }
     </div>
   </div>
 
-  <!-- On-Demand Controls -->
-  <div class="on-demand-panel">
-    <div class="demand-buttons-grid">
-      <!-- 1. Toggle Attendance & Calendar -->
-      <button 
-        type="button" 
-        class="demand-btn" 
-        [class.active]="showAttendanceCalendar()" 
-        (click)="toggleAttendanceCalendar()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-          <line x1="16" y1="2" x2="16" y2="6"></line>
-          <line x1="8" y1="2" x2="8" y2="6"></line>
-          <line x1="3" y1="10" x2="21" y2="10"></line>
-        </svg>
-        <span>{{ showAttendanceCalendar() ? 'إخفاء التقويم' : 'التقويم والحضور' }}</span>
-      </button>
+  <!-- Monthly KPI Cards (Pure Analytics: No Today's Sessions, No Attendance Controls) -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <span class="kpi-label">{{ lang.t('dash.kpiChildren') }}</span>
+      <span class="kpi-value tabular-nums">{{ monthlyChildrenAnalytics().length }}</span>
+      <span class="kpi-sub tabular-nums">
+        {{ lang.t('dash.kpiChildrenSub', { permanent: myChildren().length, cover: monthlyCoverChildrenCount() }) }}
+      </span>
+    </div>
 
-      <!-- 2. Toggle Financial Accounts -->
-      <button 
-        type="button" 
-        class="demand-btn" 
-        [class.active]="showFinanceAccounts()" 
-        (click)="toggleFinanceAccounts()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="12" y1="1" x2="12" y2="23"></line>
-          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-        </svg>
-        <span>{{ showFinanceAccounts() ? 'إخفاء الحسابات' : 'حساب الجلسات' }}</span>
-      </button>
+    <div class="kpi-card">
+      <span class="kpi-label">{{ lang.t('dash.kpiBillable') }}</span>
+      <span class="kpi-value tabular-nums">{{ monthlyBillableCount() }}</span>
+      <span class="kpi-sub tabular-nums">
+        {{ lang.t('dash.kpiBillableSub', { attend: monthlyAttendedCount(), noshow: monthlyNoShowCount() }) }}
+      </span>
+    </div>
 
-      <!-- 3. Toggle Children Analysis -->
-      <button 
-        type="button" 
-        class="demand-btn" 
-        [class.active]="showChildrenAnalysis()" 
-        (click)="toggleChildrenAnalysis()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-          <circle cx="9" cy="7" r="4"></circle>
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-        </svg>
-        <span>{{ showChildrenAnalysis() ? 'إخفاء جدول الأطفال' : 'تحليل الأطفال' }}</span>
-      </button>
+    <div class="kpi-card">
+      <span class="kpi-label">{{ lang.t('dash.kpiRate') }}</span>
+      <span class="kpi-value tabular-nums">{{ monthlyAttendanceRate() }}%</span>
+      <span class="kpi-sub tabular-nums">
+        {{ lang.t('dash.kpiRateSub', { cancel: monthlyCancelledCount() }) }}
+      </span>
+    </div>
 
-      <!-- 4. Toggle Specialists Accounts Analysis -->
-      <button 
-        type="button" 
-        class="demand-btn" 
-        [class.active]="showSpecialistsAnalysis()" 
-        (click)="toggleSpecialistsAnalysis()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-          <circle cx="9" cy="7" r="4"></circle>
-          <line x1="19" y1="8" x2="19" y2="14"></line>
-          <line x1="22" y1="11" x2="16" y2="11"></line>
-        </svg>
-        <span>{{ showSpecialistsAnalysis() ? 'إخفاء جدول الأخصائيين' : 'تحليل الأخصائيين' }}</span>
-      </button>
-
-      <!-- 5. Toggle Categorized Sessions Log -->
-      <button 
-        type="button" 
-        class="demand-btn" 
-        [class.active]="showSessionsLog()" 
-        (click)="toggleSessionsLog()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-          <polyline points="14 2 14 8 20 8"></polyline>
-          <line x1="16" y1="13" x2="8" y2="13"></line>
-          <line x1="16" y1="17" x2="8" y2="17"></line>
-          <polyline points="10 9 9 9 8 9"></polyline>
-        </svg>
-        <span>{{ showSessionsLog() ? 'إخفاء سجل الجلسات' : 'تصنيف وسجل الجلسات' }}</span>
-      </button>
+    <div class="kpi-card highlight-kpi">
+      <span class="kpi-label">{{ lang.t('dash.kpiEarnings') }}</span>
+      @if (isPriceCalculationEnabled()) {
+        @if (monthlyCalculatedEarnings() > 0) {
+          <span class="kpi-value text-primary-strong tabular-nums">{{ formattedMonthlyEarnings() }}</span>
+        } @else {
+          <span class="kpi-value text-primary-strong tabular-nums">
+            {{ monthlyBillableCount() }} {{ lang.t('common.session') }}
+          </span>
+        }
+        <span class="kpi-sub">{{ lang.t('dash.kpiEarningsSub') }}</span>
+      } @else {
+        <span class="kpi-value text-muted">-</span>
+        <span class="kpi-sub">{{ lang.t('finance.disabledTitle') }}</span>
+      }
     </div>
   </div>
 
-  <!-- On-Demand Section 1: Attendance & Calendar -->
-  @if (showAttendanceCalendar()) {
-    <div class="requested-section-box">
-      <div class="section-close-bar">
-        <h4>التقويم والحضور</h4>
-        <button type="button" class="btn btn-secondary btn-sm" (click)="toggleAttendanceCalendar()">إغلاق</button>
-      </div>
-      <app-attendance></app-attendance>
-    </div>
-  }
+  <!-- Optional On-Demand Controls (Only Billing Settings & Specialists Analysis) -->
+  <div class="optional-actions-bar">
+    <button
+      type="button"
+      class="demand-btn"
+      [class.active]="showFinanceAccounts()"
+      (click)="toggleFinanceAccounts()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+        <line x1="12" y1="1" x2="12" y2="23"></line>
+        <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+      </svg>
+      <span>{{ showFinanceAccounts() ? lang.t('dash.hideAccountsBtn') : lang.t('dash.accountsBtn') }}</span>
+    </button>
 
-  <!-- On-Demand Section 2: Session Accounts & Finance -->
+    <button
+      type="button"
+      class="demand-btn"
+      [class.active]="showSpecialistsAnalysis()"
+      (click)="toggleSpecialistsAnalysis()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+        <circle cx="9" cy="7" r="4"></circle>
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+      </svg>
+      <span>{{ showSpecialistsAnalysis() ? lang.t('dash.hideSpecialistsBtn') : lang.t('dash.specialistsBtn') }}</span>
+    </button>
+  </div>
+
+  <!-- Optional Section 1: Billing Settings -->
   @if (showFinanceAccounts()) {
     <div class="requested-section-box">
       <div class="section-close-bar">
-        <h4>حساب الجلسات</h4>
-        <button type="button" class="btn btn-secondary btn-sm" (click)="toggleFinanceAccounts()">إغلاق</button>
+        <h4>{{ lang.t('dash.accountsBtn') }}</h4>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="toggleFinanceAccounts()">{{ lang.t('common.close') }}</button>
       </div>
-      <app-finance></app-finance>
+      <app-finance [selectedMonthKey]="selectedMonthKey()"></app-finance>
     </div>
   }
 
-  <!-- On-Demand Section 3: Children Analysis Table -->
-  @if (showChildrenAnalysis()) {
-    <div class="requested-section-box">
-      <div class="section-close-bar">
-        <h4>تحليل الأطفال</h4>
-        <button type="button" class="btn btn-secondary btn-sm" (click)="toggleChildrenAnalysis()">إغلاق</button>
-      </div>
-
-      @if (allChildrenAnalytics().length === 0) {
-        <p class="text-muted text-center py-4">لا يوجد أطفال مسجلون حالياً.</p>
-      } @else {
-        <div class="table-responsive">
-          <table class="zowad-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>اسم الطفل</th>
-                <th>العمر</th>
-                <th>الحالة</th>
-                <th>الأخصائي</th>
-                <th>جلسات الحضور</th>
-                <th>غياب</th>
-                <th>حالة اليوم ({{ todayStr }})</th>
-                @if (isPriceCalculationEnabled() && sessionPrice() > 0) {
-                  <th>إجمالي الحساب</th>
-                }
-              </tr>
-            </thead>
-            <tbody>
-              @for (c of allChildrenAnalytics(); track c.id; let idx = $index) {
-                <tr>
-                  <td class="text-center font-bold">{{ idx + 1 }}</td>
-                  <td class="font-bold">{{ c.name }}</td>
-                  <td>{{ c.age > 0 ? c.age + ' سنوات' : '-' }}</td>
-                  <td>
-                    @if (c.diagnosis) {
-                      <span class="diagnosis-pill">{{ c.diagnosis }}</span>
-                    } @else {
-                      <span class="text-muted">-</span>
-                    }
-                  </td>
-                  <td>{{ c.specialistName }}</td>
-                  <td>
-                    <span class="badge badge-primary">{{ c.attendedCount }} جلسات</span>
-                  </td>
-                  <td>{{ c.absentCount }}</td>
-                  <td>
-                    @if (c.todayStatus === 'attended') {
-                      <span class="badge badge-success">Attend</span>
-                    } @else if (c.todayStatus === 'cancelled') {
-                      <span class="badge badge-danger">Cancel</span>
-                    } @else if (c.todayStatus === 'absent') {
-                      <span class="badge badge-gold">No Show</span>
-                    } @else {
-                      <span class="badge badge-secondary">-</span>
-                    }
-                  </td>
-                  @if (isPriceCalculationEnabled() && sessionPrice() > 0) {
-                    <td class="font-bold amount-cell">{{ c.totalCost.toLocaleString('ar-EG') }} ج.م</td>
-                  }
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
-    </div>
-  }
-
-  <!-- On-Demand Section 4: Specialists Analysis Table -->
+  <!-- Optional Section 2: Specialists Monthly Analysis -->
   @if (showSpecialistsAnalysis()) {
     <div class="requested-section-box">
       <div class="section-close-bar">
-        <h4>تحليل الأخصائيين</h4>
-        <button type="button" class="btn btn-secondary btn-sm" (click)="toggleSpecialistsAnalysis()">إغلاق</button>
+        <h4>{{ lang.t('dash.specialistsBtn') }} — {{ selectedMonthLabel() }} {{ selectedYear() }}</h4>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="toggleSpecialistsAnalysis()">{{ lang.t('common.close') }}</button>
       </div>
 
-      @if (allSpecialistsAnalytics().length === 0) {
-        <p class="text-muted text-center py-4">لا يوجد أخصائيون مسجلون.</p>
+      @if (monthlySpecialistsAnalytics().length === 0) {
+        <p class="text-muted text-center py-4">{{ lang.t('dash.noSpecialists') }}</p>
       } @else {
         <div class="table-responsive">
           <table class="zowad-table">
             <thead>
               <tr>
                 <th>#</th>
-                <th>اسم الأخصائي</th>
-                <th>التخصص</th>
-                <th>الأطفال المسندين</th>
-                <th>الجلسات المنفذة</th>
-                @if (isPriceCalculationEnabled() && sessionPrice() > 0) {
-                  <th>إجمالي الحساب</th>
+                <th>{{ lang.t('dash.colSpecialist') }}</th>
+                <th>{{ lang.t('dash.colSpecialty') }}</th>
+                <th>{{ lang.t('dash.colAssignedChildren') }}</th>
+                <th>{{ lang.t('dash.colExecutedSessions') }}</th>
+                @if (isPriceCalculationEnabled()) {
+                  <th>{{ lang.t('dash.colTotal') }}</th>
                 }
               </tr>
             </thead>
             <tbody>
-              @for (s of allSpecialistsAnalytics(); track s.id; let idx = $index) {
+              @for (s of monthlySpecialistsAnalytics(); track s.id; let idx = $index) {
                 <tr>
-                  <td class="text-center font-bold">{{ idx + 1 }}</td>
-                  <td class="font-bold">{{ s.name }}</td>
+                  <td class="tabular-nums">{{ idx + 1 }}</td>
+                  <td class="font-medium"><bdi>{{ s.name }}</bdi></td>
                   <td>{{ s.specialty || '-' }}</td>
-                  <td>{{ s.childrenCount }} أطفال</td>
+                  <td class="tabular-nums">{{ s.childrenCount }}</td>
                   <td>
-                    <span class="badge badge-success">{{ s.attendedSessionsCount }} جلسات</span>
+                    <span class="badge badge-primary tabular-nums">{{ s.billableSessionsCount }}</span>
                   </td>
-                  @if (isPriceCalculationEnabled() && sessionPrice() > 0) {
-                    <td class="font-bold amount-cell">{{ s.totalEarnings.toLocaleString('ar-EG') }} ج.م</td>
+                  @if (isPriceCalculationEnabled()) {
+                    <td class="amount-cell tabular-nums">{{ formatCurrencyAmount(s.totalEarnings) }}</td>
                   }
                 </tr>
               }
@@ -294,139 +188,333 @@
     </div>
   }
 
-  <!-- On-Demand Section 5: Categorized Sessions Log -->
-  @if (showSessionsLog()) {
-    <div class="requested-section-box">
-      <div class="section-close-bar">
-        <div>
-          <h4>تصنيف وسجل الجلسات</h4>
-          <span class="section-sub-hint">قائمة الجلسات مقسمة حسب حالة التدريس والغياب والإلغاء</span>
-        </div>
-        <button type="button" class="btn btn-secondary btn-sm" (click)="toggleSessionsLog()">إغلاق</button>
+  <!-- Main Section: Monthly Children Breakdown Table (Always visible directly) -->
+  <section class="monthly-table-card">
+    <div class="table-card-header">
+      <div>
+        <h3 class="section-heading">{{ lang.t('dash.childrenTableTitle') }} — {{ selectedMonthLabel() }} {{ selectedYear() }}</h3>
+        <p class="section-hint">{{ lang.t('dash.childrenTableHint') }}</p>
       </div>
+      <span class="badge badge-primary tabular-nums">
+        {{ monthlyChildrenAnalytics().length }} {{ lang.t('common.children') }}
+      </span>
+    </div>
 
-      <!-- Categories Filter Tabs -->
-      <div class="session-category-tabs">
-        <button
-          type="button"
-          class="cat-tab-btn"
-          [class.active]="selectedSessionCategory() === 'taught-billable'"
-          (click)="setSessionCategory('taught-billable')">
-          <span class="cat-dot dot-taught"></span>
-          <span>تم تدريسها ومحسوبة (Attend + No Show)</span>
-          <span class="cat-badge">{{ taughtSessionsCount() }}</span>
-        </button>
-
-        <button
-          type="button"
-          class="cat-tab-btn"
-          [class.active]="selectedSessionCategory() === 'attended'"
-          (click)="setSessionCategory('attended')">
-          <span class="cat-dot dot-attend"></span>
-          <span>حضور فعلي (Attend)</span>
-          <span class="cat-badge">{{ attendedCountOnly() }}</span>
-        </button>
-
-        <button
-          type="button"
-          class="cat-tab-btn"
-          [class.active]="selectedSessionCategory() === 'noshow'"
-          (click)="setSessionCategory('noshow')">
-          <span class="cat-dot dot-noshow"></span>
-          <span>لم يحضر (No Show • محسوب)</span>
-          <span class="cat-badge">{{ noshowSessionsCount() }}</span>
-        </button>
-
-        <button
-          type="button"
-          class="cat-tab-btn"
-          [class.active]="selectedSessionCategory() === 'cancelled'"
-          (click)="setSessionCategory('cancelled')">
-          <span class="cat-dot dot-cancel"></span>
-          <span>ملغاة (Cancel)</span>
-          <span class="cat-badge">{{ cancelledSessionsCount() }}</span>
-        </button>
-
-        <button
-          type="button"
-          class="cat-tab-btn"
-          [class.active]="selectedSessionCategory() === 'cover'"
-          (click)="setSessionCategory('cover')">
-          <span class="cat-dot dot-cover"></span>
-          <span>تغطية زميل (Cover)</span>
-          <span class="cat-badge">{{ coverSessionsCount() }}</span>
-        </button>
-
-        <button
-          type="button"
-          class="cat-tab-btn"
-          [class.active]="selectedSessionCategory() === 'all'"
-          (click)="setSessionCategory('all')">
-          <span>الكل</span>
-          <span class="cat-badge">{{ mySessions().length }}</span>
-        </button>
+    @if (monthlyChildrenAnalytics().length === 0) {
+      <div class="empty-table-state">
+        <p>{{ lang.t('dash.emptyMonth', { month: selectedMonthLabel(), year: selectedYear() }) }}</p>
       </div>
-
-      <!-- Sessions List Table -->
-      @if (categorizedSessions().length === 0) {
-        <p class="text-muted text-center py-4">لا توجد جلسات مسجلة في هذا التصنيف.</p>
-      } @else {
-        <div class="table-responsive">
-          <table class="zowad-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>الطفل</th>
-                <th>تاريخ الجلسة</th>
-                <th>التوقيت والمدة</th>
-                <th>حالة الجلسة</th>
-                @if (isPriceCalculationEnabled()) {
-                  <th>السعر / المستحق</th>
-                }
-                <th>ملاحظات</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (sess of categorizedSessions(); track sess.id; let idx = $index) {
-                <tr>
-                  <td class="text-center font-bold">{{ idx + 1 }}</td>
-                  <td>
-                    <div class="table-child-cell">
-                      <strong>{{ getChildName(sess.childId) }}</strong>
-                      @if (getChildDiagnosis(sess.childId)) {
-                        <span class="sub-diag-tag">{{ getChildDiagnosis(sess.childId) }}</span>
+    } @else {
+      <div class="table-responsive">
+        <table class="zowad-table interactive-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>{{ lang.t('dash.colChild') }}</th>
+              <th>{{ lang.t('dash.colDiagnosis') }}</th>
+              <th>{{ lang.t('dash.colBillable') }}</th>
+              <th>{{ lang.t('dash.colAttend') }}</th>
+              <th>{{ lang.t('dash.colNoShow') }}</th>
+              <th>{{ lang.t('dash.colCancel') }}</th>
+              <th>{{ lang.t('dash.colCover') }}</th>
+              @if (isPriceCalculationEnabled()) {
+                <th>{{ lang.t('dash.colTotal') }}</th>
+              }
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (child of monthlyChildrenAnalytics(); track child.childId; let idx = $index) {
+              <tr
+                class="clickable-row"
+                tabindex="0"
+                (click)="openChildDetail(child)"
+                (keyup.enter)="openChildDetail(child)"
+                (keydown.space)="$event.preventDefault(); openChildDetail(child)">
+                <td class="tabular-nums text-muted">{{ idx + 1 }}</td>
+                <td>
+                  <div class="child-name-cell">
+                    <span class="font-medium"><bdi>{{ child.name }}</bdi></span>
+                    @if (child.isExtraCoverChild) {
+                      <span class="badge badge-cover">{{ lang.t('days.extraCoverChild') }}</span>
+                    }
+                  </div>
+                </td>
+                <td>{{ child.diagnosis || '-' }}</td>
+                <td>
+                  <span class="badge badge-primary tabular-nums">{{ child.billableCount }}</span>
+                </td>
+                <td>
+                  <span class="badge badge-success tabular-nums">{{ child.attendedCount }}</span>
+                </td>
+                <td>
+                  <span class="badge badge-gold tabular-nums">{{ child.noShowCount }}</span>
+                </td>
+                <td>
+                  <span class="badge badge-danger tabular-nums">{{ child.cancelledCount }}</span>
+                </td>
+                <td>
+                  @if (child.hasCover) {
+                    <div class="cover-cell">
+                      <span class="badge badge-cover tabular-nums">Cover ({{ child.coverCount }})</span>
+                      @if (child.coveredSpecialistNames.length > 0) {
+                        <span class="cover-colleague-sub"><bdi>{{ child.coveredSpecialistNames.join(lang.isArabic() ? '، ' : ', ') }}</bdi></span>
                       }
                     </div>
-                  </td>
-                  <td class="font-bold">{{ formatDate(sess.date) }}</td>
-                  <td>
-                    {{ formatTiming(sess.startTime, sess.endTime, sess.durationMinutes) || '-' }}
-                  </td>
-                  <td>
-                    @if (sess.status === 'attended') {
-                      <span class="badge badge-success">Attend ✓</span>
-                    } @else if (sess.status === 'absent') {
-                      <span class="badge badge-gold">No Show • محسوب</span>
-                    } @else {
-                      <span class="badge badge-danger">Cancel ✕</span>
-                    }
-
-                    @if (sess.isCover) {
-                      <span class="badge badge-cover">Cover ({{ sess.coveredSpecialistName || 'زميل' }})</span>
-                    }
-                  </td>
-                  @if (isPriceCalculationEnabled()) {
-                    <td class="font-bold amount-cell">
-                      {{ sess.price ? sess.price.toLocaleString('ar-EG') + ' ج.م' : '-' }}
-                    </td>
+                  } @else {
+                    <span class="text-muted">-</span>
                   }
-                  <td>{{ sess.notes || '-' }}</td>
-                </tr>
+                </td>
+                @if (isPriceCalculationEnabled()) {
+                  <td class="amount-cell tabular-nums">{{ formatCurrencyAmount(child.monthlyCost) }}</td>
+                }
+                <td class="action-cell">
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    (click)="$event.stopPropagation(); openChildDetail(child)">
+                    {{ lang.t('common.details') }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <!-- Child Monthly Detail Modal -->
+  @if (selectedChildDetail(); as detail) {
+    <div class="modal-overlay" (click)="closeChildDetail()">
+      <div class="modal-card detail-modal" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div class="detail-modal-heading">
+            <div class="detail-title-row">
+              <h3 class="modal-title"><bdi>{{ detail.name }}</bdi></h3>
+              @if (detail.hasCover) {
+                <span class="badge badge-cover">Cover</span>
               }
-            </tbody>
-          </table>
+            </div>
+            <span class="detail-subtitle tabular-nums">
+              {{ lang.t('detail.title') }} • {{ selectedMonthLabel() }} {{ selectedYear() }}
+            </span>
+          </div>
+          <button type="button" class="close-modal-btn" (click)="closeChildDetail()" [attr.aria-label]="lang.t('common.close')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
         </div>
-      }
+
+        <div class="detail-modal-body">
+          <!-- 1. Full Child Information -->
+          <div class="detail-section">
+            <h4 class="detail-section-title">{{ lang.t('detail.childInfo') }}</h4>
+            <div class="info-grid">
+              <div class="info-item">
+                <span class="info-lbl">{{ lang.t('detail.age') }}</span>
+                <span class="info-val tabular-nums">
+                  {{ detail.age > 0 ? detail.age + ' ' + lang.t('common.years') : '-' }}
+                </span>
+              </div>
+              <div class="info-item">
+                <span class="info-lbl">{{ lang.t('detail.diagnosis') }}</span>
+                <span class="info-val">{{ detail.diagnosis || '-' }}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-lbl">{{ lang.t('detail.guardian') }}</span>
+                <span class="info-val"><bdi>{{ detail.guardianName || '-' }}</bdi></span>
+              </div>
+              <div class="info-item">
+                <span class="info-lbl">{{ lang.t('detail.phone') }}</span>
+                @if (detail.guardianPhone) {
+                  <a [href]="'tel:' + detail.guardianPhone" class="info-val phone-link tabular-nums" dir="ltr">
+                    {{ detail.guardianPhone }}
+                  </a>
+                } @else {
+                  <span class="info-val">-</span>
+                }
+              </div>
+              @if (detail.scheduleDays.length > 0) {
+                <div class="info-item info-item-wide">
+                  <span class="info-lbl">{{ lang.t('detail.scheduleDays') }}</span>
+                  <div class="days-inline">
+                    @for (d of detail.scheduleDays; track d) {
+                      <span class="badge badge-secondary">{{ translateDay(d) }}</span>
+                    }
+                  </div>
+                </div>
+              }
+              @if (detail.defaultStartTime || detail.defaultEndTime || detail.sessionDurationMinutes) {
+                <div class="info-item info-item-wide">
+                  <span class="info-lbl">{{ lang.t('detail.defaultTiming') }}</span>
+                  <span class="info-val tabular-nums">
+                    <bdi>{{ formatTiming(detail.defaultStartTime, detail.defaultEndTime, detail.sessionDurationMinutes) }}</bdi>
+                  </span>
+                </div>
+              }
+              @if (detail.notes) {
+                <div class="info-item info-item-wide">
+                  <span class="info-lbl">{{ lang.t('detail.notes') }}</span>
+                  <span class="info-val">{{ detail.notes }}</span>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- 2. Cover Status & Absent Specialist -->
+          <div class="detail-cover-box" [class.has-cover]="detail.hasCover">
+            <div class="cover-box-row">
+              <span class="info-lbl">{{ lang.t('detail.coverStatus') }}</span>
+              <span class="cover-status-text">
+                {{ detail.hasCover ? lang.t('detail.isCoverYes') : lang.t('detail.isCoverNo') }}
+              </span>
+            </div>
+            @if (detail.hasCover) {
+              <div class="cover-box-row">
+                <span class="info-lbl">{{ lang.t('detail.absentSpecialist') }}</span>
+                <strong class="absent-spec-val">
+                  <bdi>{{ detail.coveredSpecialistNames.length > 0 ? detail.coveredSpecialistNames.join(lang.isArabic() ? '، ' : ', ') : lang.t('common.notSpecified') }}</bdi>
+                </strong>
+              </div>
+            }
+          </div>
+
+          <!-- 3. Monthly Worked Session Counters -->
+          <div class="detail-stats-strip">
+            <div class="mini-stat">
+              <span class="mini-stat-lbl">{{ lang.t('detail.totalWorked') }}</span>
+              <strong class="mini-stat-val tabular-nums">{{ detail.totalSessionsCount }}</strong>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-stat-lbl">{{ lang.t('detail.billableWorked') }}</span>
+              <strong class="mini-stat-val text-primary-strong tabular-nums">{{ detail.billableCount }}</strong>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-stat-lbl">Attend</span>
+              <strong class="mini-stat-val text-success tabular-nums">{{ detail.attendedCount }}</strong>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-stat-lbl">No Show</span>
+              <strong class="mini-stat-val text-gold tabular-nums">{{ detail.noShowCount }}</strong>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-stat-lbl">Cancel</span>
+              <strong class="mini-stat-val text-danger tabular-nums">{{ detail.cancelledCount }}</strong>
+            </div>
+            @if (isPriceCalculationEnabled()) {
+              <div class="mini-stat">
+                <span class="mini-stat-lbl">{{ lang.t('detail.monthlyDue') }}</span>
+                <strong class="mini-stat-val text-primary-strong tabular-nums">{{ formatCurrencyAmount(detail.monthlyCost) }}</strong>
+              </div>
+            }
+          </div>
+
+          <!-- 4. Detailed Dates Breakdown: Attend / No Show / Cancel -->
+          <div class="detail-section">
+            <h4 class="detail-section-title status-heading-success">
+              {{ lang.t('detail.attendedDays') }} ({{ detail.attendedCount }})
+            </h4>
+            @if (detail.attendedSessions.length === 0) {
+              <p class="empty-sub">{{ lang.t('detail.noAttendDays') }}</p>
+            } @else {
+              <div class="session-dates-list">
+                @for (s of detail.attendedSessions; track s.id) {
+                  <div class="session-date-row row-attend">
+                    <div class="date-row-main">
+                      <span class="date-text">{{ formatDate(s.date) }}</span>
+                      @if (s.startTime || s.endTime || s.durationMinutes) {
+                        <span class="timing-meta tabular-nums"><bdi>{{ formatTiming(s.startTime, s.endTime, s.durationMinutes) }}</bdi></span>
+                      }
+                    </div>
+                    <div class="date-row-tags">
+                      @if (s.isCover) {
+                        <span class="badge badge-cover">
+                          Cover • {{ s.coveredSpecialistName || lang.t('common.colleague') }}
+                        </span>
+                      }
+                      @if (s.notes) {
+                        <span class="row-note">{{ s.notes }}</span>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="detail-section">
+            <h4 class="detail-section-title status-heading-gold">
+              {{ lang.t('detail.noshowDays') }} ({{ detail.noShowCount }})
+            </h4>
+            @if (detail.noShowSessions.length === 0) {
+              <p class="empty-sub">{{ lang.t('detail.noNoShowDays') }}</p>
+            } @else {
+              <div class="session-dates-list">
+                @for (s of detail.noShowSessions; track s.id) {
+                  <div class="session-date-row row-noshow">
+                    <div class="date-row-main">
+                      <span class="date-text">{{ formatDate(s.date) }}</span>
+                      @if (s.startTime || s.endTime || s.durationMinutes) {
+                        <span class="timing-meta tabular-nums"><bdi>{{ formatTiming(s.startTime, s.endTime, s.durationMinutes) }}</bdi></span>
+                      }
+                    </div>
+                    <div class="date-row-tags">
+                      <span class="badge badge-gold">{{ lang.t('common.billable') }}</span>
+                      @if (s.isCover) {
+                        <span class="badge badge-cover">
+                          Cover • {{ s.coveredSpecialistName || lang.t('common.colleague') }}
+                        </span>
+                      }
+                      @if (s.notes) {
+                        <span class="row-note">{{ s.notes }}</span>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="detail-section">
+            <h4 class="detail-section-title status-heading-danger">
+              {{ lang.t('detail.cancelledDays') }} ({{ detail.cancelledCount }})
+            </h4>
+            @if (detail.cancelledSessions.length === 0) {
+              <p class="empty-sub">{{ lang.t('detail.noCancelDays') }}</p>
+            } @else {
+              <div class="session-dates-list">
+                @for (s of detail.cancelledSessions; track s.id) {
+                  <div class="session-date-row row-cancel">
+                    <div class="date-row-main">
+                      <span class="date-text">{{ formatDate(s.date) }}</span>
+                      @if (s.startTime || s.endTime || s.durationMinutes) {
+                        <span class="timing-meta tabular-nums"><bdi>{{ formatTiming(s.startTime, s.endTime, s.durationMinutes) }}</bdi></span>
+                      }
+                    </div>
+                    <div class="date-row-tags">
+                      @if (s.isCover) {
+                        <span class="badge badge-cover">
+                          Cover • {{ s.coveredSpecialistName || lang.t('common.colleague') }}
+                        </span>
+                      }
+                      @if (s.notes) {
+                        <span class="row-note">{{ s.notes }}</span>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary" (click)="closeChildDetail()">{{ lang.t('common.close') }}</button>
+        </div>
+      </div>
     </div>
   }
 </div>

@@ -2,6 +2,7 @@ import { Injectable, signal, computed, inject } from '@angular/core';
 import { CurrentUser, Specialist } from '../models';
 import { DataService } from './data.service';
 import { ToastService } from './toast.service';
+import { LanguageService } from './language.service';
 import { areArabicNamesEqual, doesArabicNameMatch } from '../utils/arabic-utils';
 
 export const ADMIN_PASSWORD = '01098898774';
@@ -19,6 +20,7 @@ export const ADMIN_USER: CurrentUser = {
 export class AuthService {
   private readonly dataService = inject(DataService);
   private readonly toast = inject(ToastService);
+  private readonly lang = inject(LanguageService);
   private readonly CURRENT_USER_KEY = 'zowad_current_user_v1';
 
   readonly currentUser = signal<CurrentUser | null>(null);
@@ -59,10 +61,10 @@ export class AuthService {
     const trimmedPass = passwordInput.trim();
 
     if (!trimmedName) {
-      return { success: false, message: 'يرجى إدخال الاسم' };
+      return { success: false, message: this.lang.t('auth.errName') };
     }
     if (!trimmedPass) {
-      return { success: false, message: 'يرجى إدخال كلمة المرور' };
+      return { success: false, message: this.lang.t('auth.errPassword') };
     }
 
     // 1. Check if Admin (Ahmed Khaled Abdel-Sattar)
@@ -70,27 +72,27 @@ export class AuthService {
       if (trimmedPass === ADMIN_PASSWORD) {
         this.currentUser.set(ADMIN_USER);
         this.persistUser(ADMIN_USER);
-        this.toast.showSuccess(`مرحباً ${ADMIN_USER.name}`);
-        return { success: true, message: 'تم تسجيل الدخول' };
+        this.toast.showSuccess(this.lang.t('toast.welcome', { name: ADMIN_USER.name }));
+        return { success: true, message: this.lang.t('toast.loggedIn') };
       } else {
-        return { success: false, message: 'كلمة المرور غير صحيحة' };
+        return { success: false, message: this.lang.t('auth.errWrongPass') };
       }
     }
 
     // 2. Check Specialists
     const specialist = this.findSpecialistByName(trimmedName);
     if (!specialist) {
-      return { success: false, message: 'الاسم غير مسجل في النظام' };
+      return { success: false, message: this.lang.t('auth.errNotFound') };
     }
 
     // First time password setup
     if (!specialist.isPasswordSet) {
       this.setPasswordAndLogin(specialist.id, trimmedPass);
-      return { success: true, message: 'تم حفظ كلمة المرور وتسجيل الدخول' };
+      return { success: true, message: this.lang.t('toast.passwordSetLogin') };
     }
 
     if (specialist.password !== trimmedPass) {
-      return { success: false, message: 'كلمة المرور غير صحيحة' };
+      return { success: false, message: this.lang.t('auth.errWrongPass') };
     }
 
     const user: CurrentUser = {
@@ -103,25 +105,25 @@ export class AuthService {
 
     this.currentUser.set(user);
     this.persistUser(user);
-    this.toast.showSuccess(`مرحباً ${user.name}`);
-    return { success: true, message: 'تم تسجيل الدخول' };
+    this.toast.showSuccess(this.lang.t('toast.welcome', { name: user.name }));
+    return { success: true, message: this.lang.t('toast.loggedIn') };
   }
 
   loginAsAdmin(password: string): { success: boolean; message: string } {
     if (!password || password.trim() !== ADMIN_PASSWORD) {
       return {
         success: false,
-        message: 'كلمة المرور غير صحيحة'
+        message: this.lang.t('auth.errWrongPass')
       };
     }
 
     this.currentUser.set(ADMIN_USER);
     this.persistUser(ADMIN_USER);
-    this.toast.showSuccess(`مرحباً ${ADMIN_USER.name}`);
+    this.toast.showSuccess(this.lang.t('toast.welcome', { name: ADMIN_USER.name }));
 
     return {
       success: true,
-      message: 'تم تسجيل الدخول'
+      message: this.lang.t('toast.loggedIn')
     };
   }
 
@@ -143,7 +145,7 @@ export class AuthService {
     if (!specialist) {
       return {
         success: false,
-        message: 'الاسم غير مسجل'
+        message: this.lang.t('auth.errNotFound')
       };
     }
 
@@ -152,14 +154,14 @@ export class AuthService {
         success: false,
         requiresPasswordSetup: true,
         matchedSpecialist: specialist,
-        message: 'يرجى تعيين كلمة المرور'
+        message: this.lang.t('auth.errSetupPass')
       };
     }
 
     if (specialist.password !== passwordInput) {
       return {
         success: false,
-        message: 'كلمة المرور غير صحيحة'
+        message: this.lang.t('auth.errWrongPass')
       };
     }
 
@@ -173,11 +175,11 @@ export class AuthService {
 
     this.currentUser.set(user);
     this.persistUser(user);
-    this.toast.showSuccess(`مرحباً ${user.name}`);
+    this.toast.showSuccess(this.lang.t('toast.welcome', { name: user.name }));
 
     return {
       success: true,
-      message: 'تم تسجيل الدخول'
+      message: this.lang.t('toast.loggedIn')
     };
   }
 
@@ -203,7 +205,7 @@ export class AuthService {
 
     this.currentUser.set(user);
     this.persistUser(user);
-    this.toast.showSuccess(`تم حفظ كلمة المرور وتسجيل دخول (${updated.name}) بنجاح`);
+    this.toast.showSuccess(this.lang.t('toast.passwordSetLogin'));
 
     return true;
   }
@@ -211,6 +213,6 @@ export class AuthService {
   logout(): void {
     this.currentUser.set(null);
     this.persistUser(null);
-    this.toast.showInfo('تم تسجيل الخروج بنجاح');
+    this.toast.showInfo(this.lang.t('toast.loggedOut'));
   }
 }

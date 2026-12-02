@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ToastService } from '../../services/toast.service';
+import { LanguageService } from '../../services/language.service';
 
 @Component({
   selector: 'app-footer',
@@ -11,7 +12,9 @@ import { ToastService } from '../../services/toast.service';
 })
 export class FooterComponent {
   private readonly toast = inject(ToastService);
-  readonly portfolioUrl = 'https://mohamedkhaled-dev-portfolio.vercel.app';
+  readonly lang = inject(LanguageService);
+
+  readonly portfolioUrl = 'https://mohamedkhaled-dev-portfolio.vercel.app/';
   readonly phoneNumber = '01024891448';
   readonly isCopied = signal<boolean>(false);
 
@@ -19,7 +22,7 @@ export class FooterComponent {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(this.phoneNumber).then(() => {
         this.isCopied.set(true);
-        this.toast.showSuccess(`تم نسخ رقم الهاتف (${this.phoneNumber})`);
+        this.toast.showSuccess(this.lang.t('toast.phoneCopied', { phone: this.phoneNumber }));
         setTimeout(() => this.isCopied.set(false), 2000);
       }).catch(() => {
         this.fallbackCopy();
@@ -40,10 +43,10 @@ export class FooterComponent {
       document.execCommand('copy');
       document.body.removeChild(textarea);
       this.isCopied.set(true);
-      this.toast.showSuccess(`تم نسخ رقم الهاتف (${this.phoneNumber})`);
+      this.toast.showSuccess(this.lang.t('toast.phoneCopied', { phone: this.phoneNumber }));
       setTimeout(() => this.isCopied.set(false), 2000);
     } catch {
-      this.toast.showInfo(`رقم الهاتف: ${this.phoneNumber}`);
+      this.toast.showInfo(this.phoneNumber);
     }
   }
 }

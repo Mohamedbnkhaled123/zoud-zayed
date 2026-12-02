@@ -1,372 +1,314 @@
 <div class="children-page">
-  <!-- Top Bar: Add Child + Session Price Calculation Option -->
+  <!-- Top Bar: Add Child + Session Price Option + Search -->
   <div class="top-controls-bar">
-      <div class="primary-actions-group">
-        <!-- Add Child Button -->
-        <button type="button" class="btn btn-primary btn-add" (click)="openAddModal()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="mini-icon">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-          <span>إضافة طفل</span>
-        </button>
+    <div class="primary-actions-group">
+      <button type="button" class="btn btn-primary btn-add" (click)="openAddModal()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="mini-icon">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        <span>{{ lang.t('children.addChild') }}</span>
+      </button>
 
-        <!-- Session Price Option -->
-        <div class="pricing-option-bar">
-          <label class="toggle-pill-label">
-            <input
-              type="checkbox"
-              [checked]="isPriceCalculationEnabled()"
-              (change)="togglePriceCalculation()" />
-            <span class="custom-switch-indicator"></span>
-            <span class="switch-title">
-              حساب أسعار الجلسات
-            </span>
-          </label>
-        </div>
+      <div class="pricing-option-bar">
+        <label class="toggle-pill-label">
+          <input
+            type="checkbox"
+            [checked]="isPriceCalculationEnabled()"
+            (change)="togglePriceCalculation()" />
+          <span class="custom-switch-indicator"></span>
+          <span class="switch-title">{{ lang.t('children.enablePricing') }}</span>
+        </label>
       </div>
-
-      <!-- Search & Filter (Only when children exist) -->
-      @if (myChildren().length > 0) {
-        <div class="search-and-filter">
-          <div class="search-input-box">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="search-icon">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            <input
-              type="text"
-              class="form-control search-input"
-              placeholder="بحث..."
-              [ngModel]="searchQuery()"
-              (ngModelChange)="searchQuery.set($event)" />
-          </div>
-
-          @if (availableDiagnoses().length > 0) {
-            <div class="filter-box">
-              <select
-                class="form-control select-input"
-                [ngModel]="selectedDiagnosisFilter()"
-                (ngModelChange)="selectedDiagnosisFilter.set($event)">
-                <option value="all">جميع الحالات</option>
-                @for (d of availableDiagnoses(); track d) {
-                  <option [value]="d">{{ d }}</option>
-                }
-              </select>
-            </div>
-          }
-        </div>
-      }
     </div>
 
-    <!-- Days Auto-Classification Bar (Defaults to Today) -->
     @if (myChildren().length > 0) {
-      <div class="days-filter-bar">
-        <div class="days-filter-header">
-          <span class="days-filter-title">تصنيف الأطفال حسب اليوم:</span>
-          <span class="days-today-hint">اليوم: <strong>{{ todayDayName() }}</strong></span>
+      <div class="search-and-filter">
+        <div class="search-input-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="search-icon">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            type="text"
+            class="form-control search-input"
+            [placeholder]="lang.t('common.search')"
+            [ngModel]="searchQuery()"
+            (ngModelChange)="searchQuery.set($event)" />
         </div>
-        <div class="days-filter-pills">
+
+        @if (availableDiagnoses().length > 0) {
+          <div class="filter-box">
+            <select
+              class="form-control select-input"
+              [ngModel]="selectedDiagnosisFilter()"
+              (ngModelChange)="selectedDiagnosisFilter.set($event)">
+              <option value="all">{{ lang.t('children.allDiagnoses') }}</option>
+              @for (d of availableDiagnoses(); track d) {
+                <option [value]="d">{{ d }}</option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+    }
+  </div>
+
+  <!-- Day Classification Bar (Exclusive to Children Page; defaults to Today) -->
+  @if (myChildren().length > 0) {
+    <div class="days-filter-bar">
+      <div class="days-filter-header">
+        <span class="days-filter-title">{{ lang.t('children.classifyByDay') }}</span>
+        <span class="days-today-hint">
+          {{ lang.t('children.todayIs') }}: <strong>{{ translateDay(todayDayName()) }}</strong>
+        </span>
+      </div>
+      <div class="days-filter-pills">
+        <button
+          type="button"
+          class="day-filter-pill"
+          [class.active]="selectedDayFilter() === 'all'"
+          (click)="selectDayFilter('all')">
+          <span>{{ lang.t('common.all') }}</span>
+          <span class="day-count-badge tabular-nums">{{ getDayCount('all') }}</span>
+        </button>
+
+        @for (day of WEEK_DAYS; track day) {
           <button
             type="button"
             class="day-filter-pill"
-            [class.active]="selectedDayFilter() === 'all'"
-            (click)="selectDayFilter('all')">
-            <span>الكل</span>
-            <span class="day-count-badge">{{ getDayCount('all') }}</span>
+            [class.active]="selectedDayFilter() === day"
+            [class.is-today-pill]="day === todayDayName()"
+            (click)="selectDayFilter(day)">
+            <span>{{ translateDay(day) }}</span>
+            @if (day === todayDayName()) {
+              <span class="today-dot-tag">{{ lang.t('common.today') }}</span>
+            }
+            <span class="day-count-badge tabular-nums">{{ getDayCount(day) }}</span>
           </button>
-
-          @for (day of WEEK_DAYS; track day) {
-            <button
-              type="button"
-              class="day-filter-pill"
-              [class.active]="selectedDayFilter() === day"
-              [class.is-today-pill]="day === todayDayName()"
-              (click)="selectDayFilter(day)">
-              <span>{{ day }}</span>
-              @if (day === todayDayName()) {
-                <span class="today-dot-tag">اليوم</span>
-              }
-              <span class="day-count-badge">{{ getDayCount(day) }}</span>
-            </button>
-          }
-        </div>
-      </div>
-
-      <!-- Children Status Summary -->
-      <div class="results-header">
-        <span class="count-text">
-          <strong>{{ filteredChildren().length }}</strong> أطفال
-          @if (selectedDayFilter() !== 'all') {
-            <span>في يوم {{ selectedDayFilter() }}</span>
-          }
-        </span>
-      </div>
-    }
-
-    <!-- Empty State (Clean & Minimal) -->
-    @if (filteredChildren().length === 0) {
-      <div class="empty-state-simple">
-        @if (myChildren().length === 0) {
-          <h3 class="empty-title">لا يوجد أطفال مسجلون</h3>
-        } @else if (selectedDayFilter() !== 'all') {
-          <h3 class="empty-title">لا يوجد أطفال مجدولون ليوم {{ selectedDayFilter() }}</h3>
-          <p class="empty-desc">يمكنك تحديد أيام الحضور عند إضافة أو تعديل الطفل، أو عرض كافة الأطفال المسجلين.</p>
-          <button type="button" class="btn btn-outline btn-sm show-all-btn" (click)="selectDayFilter('all')">
-            عرض جميع الأطفال ({{ myChildren().length }})
-          </button>
-        } @else {
-          <h3 class="empty-title">لا توجد نتائج مطابقة للبحث</h3>
         }
       </div>
-    } @else {
-      <!-- Children Grid Cards -->
-      <div class="children-grid">
-        @for (child of filteredChildren(); track child.id) {
-          @let attendedCount = getChildBillableCount(child.id);
-          <div class="child-card">
-            <div class="child-card-header">
-              <div class="child-avatar">
-                {{ child.name.charAt(0) }}
-              </div>
+    </div>
+
+    <div class="results-header">
+      <span class="count-text tabular-nums">
+        <strong>{{ filteredChildren().length }}</strong> {{ lang.t('common.children') }}
+        @if (selectedDayFilter() !== 'all') {
+          <span>{{ lang.t('children.countInDay', { day: translateDay(selectedDayFilter()) }) }}</span>
+        }
+      </span>
+    </div>
+  }
+
+  <!-- Empty State -->
+  @if (filteredChildren().length === 0) {
+    <div class="empty-state-simple">
+      @if (myChildren().length === 0) {
+        <h3 class="empty-title">{{ lang.t('children.emptyNone') }}</h3>
+      } @else if (selectedDayFilter() !== 'all') {
+        <h3 class="empty-title">{{ lang.t('children.emptyForDay', { day: translateDay(selectedDayFilter()) }) }}</h3>
+        <p class="empty-desc">{{ lang.t('children.emptyForDayDesc') }}</p>
+        <button type="button" class="btn btn-outline btn-sm show-all-btn" (click)="selectDayFilter('all')">
+          {{ lang.t('children.showAll', { count: myChildren().length }) }}
+        </button>
+      } @else {
+        <h3 class="empty-title">{{ lang.t('children.emptySearch') }}</h3>
+      }
+    </div>
+  } @else {
+    <!-- Children Grid Cards (NO Attendance buttons here; includes Up/Down manual reordering) -->
+    <div class="children-grid">
+      @for (child of filteredChildren(); track child.id; let isFirst = $first; let isLast = $last) {
+        @let attendedCount = getChildBillableCount(child.id);
+        <div class="child-card">
+          <div class="child-card-header">
+            <div class="child-header-left">
+              <div class="child-avatar">{{ child.name.charAt(0) }}</div>
               <div class="child-header-text">
-                <h3 class="child-card-title">{{ child.name }}</h3>
+                <h3 class="child-card-title"><bdi>{{ child.name }}</bdi></h3>
                 @if (child.age > 0) {
-                  <span class="child-card-age">{{ child.age }} سنوات</span>
+                  <span class="child-card-age tabular-nums">{{ child.age }} {{ lang.t('common.years') }}</span>
                 }
               </div>
             </div>
 
-            <div class="child-card-body">
-              @if (child.diagnosis) {
-                <div class="diagnosis-tag">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="tag-svg">
-                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-                  </svg>
-                  <span>{{ child.diagnosis }}</span>
-                </div>
-              }
-
-              @if (child.guardianName) {
-                <div class="meta-row">
-                  <span class="meta-label">ولي الأمر:</span>
-                  <span class="meta-val">{{ child.guardianName }}</span>
-                </div>
-              }
-
-              @if (child.guardianPhone) {
-                <div class="meta-row">
-                  <span class="meta-label">هاتف التواصل:</span>
-                  <a [href]="'tel:' + child.guardianPhone" class="meta-val phone-link" dir="ltr">
-                    {{ child.guardianPhone }}
-                  </a>
-                </div>
-              }
-
-              <!-- Scheduled Attendance Days -->
-              @if (child.scheduleDays && child.scheduleDays.length > 0) {
-                <div class="schedule-days-box">
-                  <span class="schedule-days-label">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mini-svg">
-                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                      <line x1="16" y1="2" x2="16" y2="6"></line>
-                      <line x1="8" y1="2" x2="8" y2="6"></line>
-                    </svg>
-                    أيام الحضور:
-                  </span>
-                  <div class="schedule-chips-list">
-                    @for (day of child.scheduleDays; track day) {
-                      <span class="day-chip-badge">{{ day }}</span>
-                    }
-                  </div>
-                </div>
-              }
-
-              <!-- Scheduled Timing & Duration -->
-              @if (child.defaultStartTime || child.defaultEndTime || child.sessionDurationMinutes) {
-                <div class="schedule-timing-box">
-                  <span class="timing-badge-label">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mini-svg">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <polyline points="12 6 12 12 14 14"></polyline>
-                    </svg>
-                    توقيت ومدة الجلسة:
-                  </span>
-                  <span class="timing-text-badge">
-                    {{ getSessionTimingFormatted(child.defaultStartTime, child.defaultEndTime, child.sessionDurationMinutes) }}
-                  </span>
-                </div>
-              }
-
-              <div class="meta-row">
-                <span class="meta-label">الأخصائي:</span>
-                <span class="meta-val spec-name">{{ getSpecialistName(child.specialistId) }}</span>
-              </div>
-
-              <div class="sessions-counter-box">
-                <span class="counter-text">الجلسات:</span>
-                <span class="counter-badge">{{ attendedCount }}</span>
-              </div>
-
-              <!-- Session Price field directly on Child Card -->
-              @if (isPriceCalculationEnabled()) {
-                <div class="child-pricing-box">
-                  <div class="child-pricing-row">
-                    <label [for]="'price-' + child.id" class="child-price-label">سعر الجلسة:</label>
-                    <div class="input-with-tag-sm">
-                      <input
-                        [id]="'price-' + child.id"
-                        type="number"
-                        min="0"
-                        step="10"
-                        class="form-control form-control-sm child-price-input"
-                        [ngModel]="child.sessionPrice || null"
-                        (ngModelChange)="updateChildPrice(child, $event)"
-                        placeholder="السعر" />
-                      <span class="curr-sm">ج.م</span>
-                    </div>
-                  </div>
-
-                  @let effPrice = getChildEffectivePrice(child);
-                  @if (effPrice > 0) {
-                    <div class="child-earnings-row">
-                      <span class="earnings-label">المستحق ({{ attendedCount }}):</span>
-                      <strong class="earnings-val">{{ (attendedCount * effPrice).toLocaleString('ar-EG') }} ج.م</strong>
-                    </div>
-                  }
-                </div>
-              }
-
-              <!-- Quick Today Attendance Selector (Attend, Cancel, No Show) -->
-              <div class="child-today-panel">
-                <div class="today-panel-header">
-                  <span class="panel-label">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mini-svg">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <polyline points="12 6 12 12 14 14"></polyline>
-                    </svg>
-                    حضور اليوم:
-                  </span>
-                  @let status = getTodayStatus(child.id);
-                  @if (status === 'attended') {
-                    <span class="status-pill status-pill-success">Attend ✓</span>
-                  } @else if (status === 'cancelled') {
-                    <span class="status-pill status-pill-danger">Cancel</span>
-                  } @else if (status === 'absent') {
-                    <span class="status-pill status-pill-gold">No Show • محسوب</span>
-                  } @else {
-                    <span class="status-pill status-pill-muted">غير مسجل</span>
-                  }
-
-                  @if (status !== 'unrecorded') {
-                    <button
-                      type="button"
-                      class="btn-clear-status"
-                      (click)="clearTodayAttendance(child)"
-                      title="إلغاء التحديد وحذف التسجيل">
-                      إلغاء ✕
-                    </button>
-                  }
-                </div>
-
-                <div class="today-action-btns">
-                  @let curStatus = getTodayStatus(child.id);
-                  <!-- 1. Attend -->
-                  <button
-                    type="button"
-                    class="btn-attend btn-attend-present"
-                    [class.active]="curStatus === 'attended'"
-                    (click)="markTodayAttendance(child, 'attended')"
-                    title="Attend (الضغط مرة أخرى يلغي التحديد)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                      <polyline points="20 6 9 17 4 12"></polyline>
-                    </svg>
-                    <span>Attend</span>
-                  </button>
-
-                  <!-- 2. Cancel -->
-                  <button
-                    type="button"
-                    class="btn-attend btn-attend-cancelled"
-                    [class.active]="curStatus === 'cancelled'"
-                    (click)="markTodayAttendance(child, 'cancelled')"
-                    title="Cancel (الضغط مرة أخرى يلغي التحديد)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
-                    </svg>
-                    <span>Cancel</span>
-                  </button>
-
-                  <!-- 3. No Show -->
-                  <button
-                    type="button"
-                    class="btn-attend btn-attend-absent"
-                    [class.active]="curStatus === 'absent'"
-                    (click)="markTodayAttendance(child, 'absent')"
-                    title="No Show (الطالب مجاش - يُضاف في الحساب، الضغط مرة أخرى يلغي التحديد)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                      <line x1="18" y1="6" x2="6" y2="18"></line>
-                      <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                    <span>No Show</span>
-                  </button>
-                </div>
-              </div>
-
-              @if (child.notes) {
-                <div class="notes-box">
-                  <span class="notes-label">ملاحظات:</span>
-                  <p class="notes-text">{{ child.notes }}</p>
-                </div>
-              }
-            </div>
-
-            <div class="child-card-footer">
-              <button type="button" class="btn btn-outline btn-sm btn-icon" (click)="openHistory(child)" title="سجل الجلسات">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mini-icon">
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                  <line x1="16" y1="2" x2="16" y2="6"></line>
-                  <line x1="8" y1="2" x2="8" y2="6"></line>
-                  <line x1="3" y1="10" x2="21" y2="10"></line>
+            <!-- Manual Up/Down Reorder Arrows -->
+            <div class="card-reorder-controls">
+              <button
+                type="button"
+                class="reorder-arrow-btn"
+                [disabled]="isFirst"
+                (click)="moveChild(child, 'up')"
+                [title]="lang.t('common.moveUp')"
+                [attr.aria-label]="lang.t('common.moveUp')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                  <polyline points="18 15 12 9 6 15"></polyline>
                 </svg>
-                <span>سجل الجلسات</span>
               </button>
-
-              <div class="action-buttons-group">
-                <button type="button" class="btn btn-secondary btn-sm" (click)="openEditModal(child)" title="تعديل">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mini-icon">
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                  </svg>
-                </button>
-
-                <button type="button" class="btn btn-secondary btn-sm text-danger" (click)="deleteChild(child)" title="حذف">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mini-icon">
-                    <polyline points="3 6 5 6 21 6"></polyline>
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                  </svg>
-                </button>
-              </div>
+              <button
+                type="button"
+                class="reorder-arrow-btn"
+                [disabled]="isLast"
+                (click)="moveChild(child, 'down')"
+                [title]="lang.t('common.moveDown')"
+                [attr.aria-label]="lang.t('common.moveDown')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
             </div>
           </div>
-        }
-      </div>
-    }
+
+          <div class="child-card-body">
+            @if (child.diagnosis) {
+              <div class="diagnosis-tag">
+                <span>{{ child.diagnosis }}</span>
+              </div>
+            }
+
+            @if (child.guardianName) {
+              <div class="meta-row">
+                <span class="meta-label">{{ lang.t('children.guardian') }}</span>
+                <span class="meta-val"><bdi>{{ child.guardianName }}</bdi></span>
+              </div>
+            }
+
+            @if (child.guardianPhone) {
+              <div class="meta-row">
+                <span class="meta-label">{{ lang.t('children.phone') }}</span>
+                <a [href]="'tel:' + child.guardianPhone" class="meta-val phone-link tabular-nums" dir="ltr">
+                  {{ child.guardianPhone }}
+                </a>
+              </div>
+            }
+
+            @if (child.scheduleDays && child.scheduleDays.length > 0) {
+              <div class="schedule-days-box">
+                <span class="schedule-days-label">{{ lang.t('children.scheduleDays') }}</span>
+                <div class="schedule-chips-list">
+                  @for (day of child.scheduleDays; track day) {
+                    <span class="day-chip-badge">{{ translateDay(day) }}</span>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (child.defaultStartTime || child.defaultEndTime || child.sessionDurationMinutes) {
+              <div class="schedule-timing-box">
+                <span class="timing-badge-label">{{ lang.t('children.sessionTiming') }}</span>
+                <span class="timing-text-badge tabular-nums">
+                  <bdi>{{ getSessionTimingFormatted(child.defaultStartTime, child.defaultEndTime, child.sessionDurationMinutes) }}</bdi>
+                </span>
+              </div>
+            }
+
+            <div class="meta-row">
+              <span class="meta-label">{{ lang.t('children.specialist') }}</span>
+              <span class="meta-val spec-name"><bdi>{{ getSpecialistName(child.specialistId) }}</bdi></span>
+            </div>
+
+            <div class="sessions-counter-box">
+              <span class="counter-text">{{ lang.t('children.billableCount') }}</span>
+              <span class="counter-badge tabular-nums">{{ attendedCount }}</span>
+            </div>
+
+            @if (isPriceCalculationEnabled()) {
+              <div class="child-pricing-box">
+                <div class="child-pricing-row">
+                  <label [for]="'price-' + child.id" class="child-price-label">{{ lang.t('children.sessionPrice') }}</label>
+                  <div class="input-with-tag-sm">
+                    <input
+                      [id]="'price-' + child.id"
+                      type="number"
+                      min="0"
+                      step="10"
+                      class="form-control child-price-input tabular-nums"
+                      [ngModel]="child.sessionPrice || null"
+                      (ngModelChange)="updateChildPrice(child, $event)"
+                      [placeholder]="lang.t('children.pricePlaceholder')" />
+                    <span class="curr-sm">{{ lang.t('common.currency') }}</span>
+                  </div>
+                </div>
+
+                @let effPrice = getChildEffectivePrice(child);
+                @let childEarnings = getChildTotalEarnings(child.id);
+                @if (effPrice > 0 || childEarnings > 0) {
+                  <div class="child-earnings-row">
+                    <span class="earnings-label">{{ lang.t('children.dueAmount', { count: attendedCount }) }}</span>
+                    <strong class="earnings-val tabular-nums">{{ formatCurrencyAmount(childEarnings) }}</strong>
+                  </div>
+                }
+              </div>
+            }
+
+            @if (child.notes) {
+              <div class="notes-box">
+                <span class="notes-label">{{ lang.t('common.notes') }}</span>
+                <p class="notes-text">{{ child.notes }}</p>
+              </div>
+            }
+          </div>
+
+          <div class="child-card-footer">
+            <button type="button" class="btn btn-outline btn-sm" (click)="openHistory(child)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="mini-icon">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+              <span>{{ lang.t('children.historyBtn') }}</span>
+            </button>
+
+            <div class="action-buttons-group">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                (click)="openEditModal(child)"
+                [title]="lang.t('common.edit')"
+                [attr.aria-label]="lang.t('common.edit')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="mini-icon">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm text-danger"
+                (click)="deleteChild(child)"
+                [title]="lang.t('common.delete')"
+                [attr.aria-label]="lang.t('common.delete')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="mini-icon">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
 
   <!-- Add / Edit Child Modal -->
   @if (showChildModal()) {
     <div class="modal-overlay" (click)="closeModal()">
       <div class="modal-card" (click)="$event.stopPropagation()">
         <div class="modal-header">
-          <h3 class="modal-title">{{ isEditing() ? 'تعديل بيانات الطفل' : 'إضافة طفل' }}</h3>
-          <button type="button" class="close-modal-btn" (click)="closeModal()">&times;</button>
+          <h3 class="modal-title">{{ isEditing() ? lang.t('children.editModalTitle') : lang.t('children.addModalTitle') }}</h3>
+          <button type="button" class="close-modal-btn" (click)="closeModal()" [attr.aria-label]="lang.t('common.close')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
         </div>
 
         <form (ngSubmit)="saveChild()" class="modal-form">
           <div class="form-row">
             <div class="form-group flex-2">
-              <label class="form-label">اسم الطفل *</label>
+              <label class="form-label">{{ lang.t('children.nameLabel') }}</label>
               <input
                 type="text"
                 class="form-control"
@@ -374,62 +316,61 @@
                 (ngModelChange)="childName.set($event)"
                 name="name"
                 required
-                placeholder="الاسم" />
+                [placeholder]="lang.t('children.namePlaceholder')" />
             </div>
 
             <div class="form-group flex-1">
-              <label class="form-label">العمر</label>
+              <label class="form-label">{{ lang.t('children.ageLabel') }}</label>
               <input
                 type="number"
                 min="1"
                 max="18"
-                class="form-control"
+                class="form-control tabular-nums"
                 [ngModel]="childAge()"
                 (ngModelChange)="childAge.set($event)"
                 name="age"
-                placeholder="العمر" />
+                [placeholder]="lang.t('children.agePlaceholder')" />
             </div>
           </div>
 
           <div class="form-group">
-            <label class="form-label">التشخيص</label>
+            <label class="form-label">{{ lang.t('children.diagnosisLabel') }}</label>
             <input
               type="text"
               class="form-control"
               [ngModel]="childDiagnosis()"
               (ngModelChange)="childDiagnosis.set($event)"
               name="diagnosis"
-              placeholder="التشخيص" />
+              [placeholder]="lang.t('children.diagnosisPlaceholder')" />
           </div>
 
           <div class="form-row">
             <div class="form-group flex-1">
-              <label class="form-label">ولي الأمر</label>
+              <label class="form-label">{{ lang.t('children.guardianLabel') }}</label>
               <input
                 type="text"
                 class="form-control"
                 [ngModel]="guardianName()"
                 (ngModelChange)="guardianName.set($event)"
                 name="guardianName"
-                placeholder="ولي الأمر" />
+                [placeholder]="lang.t('children.guardianPlaceholder')" />
             </div>
 
             <div class="form-group flex-1">
-              <label class="form-label">رقم الهاتف</label>
+              <label class="form-label">{{ lang.t('children.phoneLabel') }}</label>
               <input
                 type="tel"
-                class="form-control"
+                class="form-control ltr-input"
                 [ngModel]="guardianPhone()"
                 (ngModelChange)="guardianPhone.set($event)"
                 name="guardianPhone"
                 dir="ltr"
-                placeholder="الهاتف" />
+                [placeholder]="lang.t('children.phonePlaceholder')" />
             </div>
           </div>
 
-          <!-- Weekly Schedule Days -->
           <div class="form-group">
-            <label class="form-label">أيام حضور الطفل أسبوعياً</label>
+            <label class="form-label">{{ lang.t('children.weeklyDaysLabel') }}</label>
             <div class="schedule-days-selector">
               @for (day of WEEK_DAYS; track day) {
                 <button
@@ -437,90 +378,85 @@
                   class="day-toggle-pill"
                   [class.day-selected]="childScheduleDays().includes(day)"
                   (click)="toggleScheduleDay(day)">
-                  {{ day }}
+                  {{ translateDay(day) }}
                 </button>
               }
             </div>
           </div>
 
-          <!-- Session Timing and Duration -->
           <div class="form-timing-section">
-            <label class="form-label">توقيت ومدة الجلسة</label>
+            <label class="form-label">{{ lang.t('children.timingSectionLabel') }}</label>
             <div class="form-row">
               <div class="form-group flex-1">
-                <span class="sub-input-label">بدء الجلسة</span>
+                <span class="sub-input-label">{{ lang.t('children.startTime') }}</span>
                 <input
                   type="time"
-                  class="form-control"
+                  class="form-control tabular-nums"
                   [ngModel]="childStartTime()"
                   (ngModelChange)="onStartTimeChange($event)"
                   name="startTime" />
               </div>
 
               <div class="form-group flex-1">
-                <span class="sub-input-label">انتهاء الجلسة</span>
+                <span class="sub-input-label">{{ lang.t('children.endTime') }}</span>
                 <input
                   type="time"
-                  class="form-control"
+                  class="form-control tabular-nums"
                   [ngModel]="childEndTime()"
                   (ngModelChange)="onEndTimeChange($event)"
                   name="endTime" />
               </div>
 
               <div class="form-group flex-1">
-                <span class="sub-input-label">المدة (بالدقائق)</span>
+                <span class="sub-input-label">{{ lang.t('children.durationMins') }}</span>
                 <input
                   type="number"
                   min="5"
                   step="5"
-                  class="form-control"
+                  class="form-control tabular-nums"
                   [ngModel]="childDurationMinutes()"
                   (ngModelChange)="onDurationChange($event)"
                   name="durationMinutes"
-                  placeholder="مثال: 45" />
+                  [placeholder]="lang.t('children.durationPlaceholder')" />
               </div>
             </div>
             @if (childStartTime() || childEndTime() || childDurationMinutes()) {
-              <div class="timing-summary-preview">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mini-svg">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <polyline points="12 6 12 12 14 14"></polyline>
-                </svg>
-                <span>ملخص التوقيت: </span>
-                <strong>{{ getSessionTimingFormatted(childStartTime(), childEndTime(), childDurationMinutes()) }}</strong>
+              <div class="timing-summary-preview tabular-nums">
+                <span>{{ lang.t('children.timingSummary') }}: </span>
+                <strong><bdi>{{ getSessionTimingFormatted(childStartTime(), childEndTime(), childDurationMinutes()) }}</bdi></strong>
               </div>
             }
           </div>
 
           @if (isPriceCalculationEnabled()) {
             <div class="form-group">
-              <label class="form-label">سعر الجلسة (ج.م)</label>
+              <label class="form-label">{{ lang.t('children.sessionPrice') }} ({{ lang.t('common.currency') }})</label>
               <input
                 type="number"
                 min="0"
-                class="form-control"
+                class="form-control tabular-nums"
                 [ngModel]="childSessionPrice()"
                 (ngModelChange)="childSessionPrice.set($event)"
                 name="sessionPrice"
-                placeholder="السعر" />
+                [placeholder]="lang.t('children.pricePlaceholder')" />
             </div>
           }
 
           <div class="form-group">
-            <label class="form-label">ملاحظات</label>
+            <label class="form-label">{{ lang.t('common.notes') }}</label>
             <textarea
               class="form-control textarea"
               rows="3"
               [ngModel]="childNotes()"
               (ngModelChange)="childNotes.set($event)"
               name="notes"
-              placeholder="ملاحظات..."></textarea>
+              [placeholder]="lang.t('children.notesPlaceholder')"></textarea>
           </div>
 
           <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" (click)="closeModal()">إلغاء</button>
+            <button type="button" class="btn btn-secondary" (click)="closeModal()">{{ lang.t('common.cancel') }}</button>
             <button type="submit" class="btn btn-primary">
-              {{ isEditing() ? 'حفظ' : 'إضافة' }}
+              {{ isEditing() ? lang.t('common.save') : lang.t('common.add') }}
             </button>
           </div>
         </form>
@@ -534,55 +470,61 @@
       <div class="modal-card modal-lg" (click)="$event.stopPropagation()">
         <div class="modal-header">
           <div>
-            <h3 class="modal-title">سجل الجلسات: {{ child.name }}</h3>
+            <h3 class="modal-title">{{ lang.t('children.historyTitle') }}: <bdi>{{ child.name }}</bdi></h3>
             @if (child.diagnosis || child.age > 0) {
               <span class="sub-diag">
                 {{ child.diagnosis }}
                 @if (child.age > 0) {
-                  <span>| {{ child.age }} سنوات</span>
+                  <span class="tabular-nums"> • {{ child.age }} {{ lang.t('common.years') }}</span>
                 }
               </span>
             }
           </div>
-          <button type="button" class="close-modal-btn" (click)="closeHistory()">&times;</button>
+          <button type="button" class="close-modal-btn" (click)="closeHistory()" [attr.aria-label]="lang.t('common.close')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
         </div>
 
         <div class="modal-body-content">
           @let sessions = getChildSessions(child.id);
           @if (sessions.length === 0) {
-            <p class="text-center text-muted py-4">لا توجد جلسات مسجلة.</p>
+            <p class="text-center text-muted py-4">{{ lang.t('children.noSessions') }}</p>
           } @else {
             <div class="table-responsive">
               <table class="zowad-table">
                 <thead>
                   <tr>
-                    <th>تاريخ الجلسة</th>
-                    <th>حالة الحضور</th>
-                    <th>التوقيت والمدة</th>
-                    <th>سعر الجلسة</th>
-                    <th>ملاحظات</th>
+                    <th>{{ lang.t('children.colDate') }}</th>
+                    <th>{{ lang.t('children.colStatus') }}</th>
+                    <th>{{ lang.t('children.colTiming') }}</th>
+                    <th>{{ lang.t('children.colPrice') }}</th>
+                    <th>{{ lang.t('children.colNotes') }}</th>
                   </tr>
                 </thead>
                 <tbody>
                   @for (s of sessions; track s.id) {
                     <tr>
-                      <td class="font-bold">{{ formatDate(s.date) }}</td>
+                      <td class="font-medium">{{ formatDate(s.date) }}</td>
                       <td>
                         @if (s.status === 'attended') {
                           <span class="badge badge-success">Attend</span>
                         } @else if (s.status === 'cancelled') {
                           <span class="badge badge-danger">Cancel</span>
                         } @else {
-                          <span class="badge badge-gold">No Show (محسوب)</span>
+                          <span class="badge badge-gold">{{ lang.t('status.absentBillable') }}</span>
                         }
                         @if (s.isCover) {
                           <span class="badge badge-cover">Cover</span>
                         }
                       </td>
-                      <td>
-                        {{ getSessionTimingFormatted(s.startTime, s.endTime, s.durationMinutes) || '-' }}
+                      <td class="tabular-nums">
+                        <bdi>{{ getSessionTimingFormatted(s.startTime, s.endTime, s.durationMinutes) || '-' }}</bdi>
                       </td>
-                      <td>{{ s.price ? s.price + ' ج.م' : '-' }}</td>
+                      @let billablePrice = getSessionBillablePrice(s);
+                      <td class="tabular-nums">{{ billablePrice > 0 ? formatCurrencyAmount(billablePrice) : '-' }}</td>
                       <td>{{ s.notes || '-' }}</td>
                     </tr>
                   }
@@ -593,7 +535,7 @@
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-primary" (click)="closeHistory()">إغلاق</button>
+          <button type="button" class="btn btn-primary" (click)="closeHistory()">{{ lang.t('common.close') }}</button>
         </div>
       </div>
     </div>

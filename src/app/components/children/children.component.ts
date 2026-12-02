@@ -4,13 +4,17 @@ import { FormsModule } from '@angular/forms';
 import { DataService } from '../../services/data.service';
 import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../services/toast.service';
-import { Child, AttendanceStatus, isBillableSessionStatus } from '../../models';
-import { 
-  formatArabicDate, 
-  getArabicDayName, 
-  getTodayString, 
-  calculateDurationMinutes, 
-  formatSessionTiming 
+import { LanguageService } from '../../services/language.service';
+import { Child, SessionRecord, isBillableSessionStatus } from '../../models';
+import {
+  CANONICAL_WEEK_DAYS,
+  translateWeekDay,
+  formatLocalizedDate,
+  formatLocalizedCurrency,
+  getArabicDayName,
+  getTodayString,
+  calculateDurationMinutes,
+  formatSessionTiming
 } from '../../utils/arabic-utils';
 
 @Component({
@@ -24,11 +28,12 @@ export class ChildrenComponent {
   readonly dataService = inject(DataService);
   readonly authService = inject(AuthService);
   readonly toast = inject(ToastService);
+  readonly lang = inject(LanguageService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly WEEK_DAYS = ['السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
+  readonly WEEK_DAYS = [...CANONICAL_WEEK_DAYS];
 
-  // Day-based auto classification (defaults automatically to today's day)
+  // Day-based auto classification (defaults automatically to today's canonical day)
   readonly todayDayName = signal<string>(getArabicDayName());
   readonly selectedDayFilter = signal<string>(getArabicDayName());
 
@@ -37,7 +42,6 @@ export class ChildrenComponent {
   readonly selectedDiagnosisFilter = signal<string>('all');
 
   constructor() {
-    // Auto-update day filter if the app stays open across midnight
     const timer = setInterval(() => {
       const currentDay = getArabicDayName();
       const prevToday = this.todayDayName();
@@ -52,10 +56,6 @@ export class ChildrenComponent {
     this.destroyRef.onDestroy(() => clearInterval(timer));
   }
 
-  // Today Date Strings
-  readonly todayDateString = computed(() => getTodayString());
-  readonly formattedTodayDate = computed(() => formatArabicDate(getTodayString()));
-
   // Pricing option toggle
   readonly isPriceCalculationEnabled = computed(() => this.dataService.settings().enablePriceCalculation);
   readonly sessionPrice = computed(() => this.dataService.settings().defaultSessionPrice);
@@ -65,8 +65,7 @@ export class ChildrenComponent {
     this.dataService.setPriceCalculationEnabled(nextState);
   }
 
-  // Update session price on child card directly
-  updateChildPrice(child: Child, newPrice: any): void {
+  updateChildPrice(child: Child, newPrice: unknown): void {
     const parsed = newPrice === '' || newPrice === null ? undefined : Number(newPrice);
     const validPrice = parsed !== undefined && !isNaN(parsed) && parsed >= 0 ? parsed : undefined;
     const updated: Child = {
@@ -105,16 +104,18 @@ export class ChildrenComponent {
   // Child history view modal
   selectedChildForHistory = signal<Child | null>(null);
 
-  // Only children that belong to the logged-in user (Specialist or Admin) are visible
+  // Only children belonging to the logged-in user, sorted by manual sortOrder
   readonly myChildren = computed(() => {
     const user = this.authService.currentUser();
     if (!user) {
       return [];
     }
-    return this.dataService.children().filter(c => c.specialistId === user.id);
+    return this.dataService
+      .children()
+      .filter(c => c.specialistId === user.id)
+      .sort((a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER));
   });
 
-  // Dynamic diagnoses extracted only from the logged-in user's children
   readonly availableDiagnoses = computed(() => {
     const set = new Set<string>();
     for (const c of this.myChildren()) {
@@ -150,8 +151,18 @@ export class ChildrenComponent {
     return list;
   });
 
+  // Manual Up/Down Reordering (No Drag & Drop)
+  moveChild(child: Child, direction: 'up' | 'down'): void {
+    const visibleIds = this.filteredChildren().map(c => c.id);
+    this.dataService.reorderChild(child.id, direction, visibleIds);
+  }
+
   selectDayFilter(day: string): void {
     this.selectedDayFilter.set(day);
+  }
+
+  translateDay(day: string): string {
+    return translateWeekDay(day, this.lang.lang());
   }
 
   getDayCount(day: string): number {
@@ -174,7 +185,7 @@ export class ChildrenComponent {
   openAddModal(): void {
     const user = this.authService.currentUser();
     if (!user) {
-      this.toast.showError('يرجى تسجيل الدخول أولاً');
+      this.toast.showError(this.lang.t('toast.loginFirst'));
       return;
     }
 
@@ -219,24 +230,28 @@ export class ChildrenComponent {
     }
   }
 
-  onDurationChange(val: any): void {
+  onDurationChange(val: unknown): void {
     const num = val === '' || val === null ? null : Number(val);
     this.childDurationMinutes.set(num && !isNaN(num) && num > 0 ? num : null);
   }
 
   getSessionTimingFormatted(start?: string | null, end?: string | null, dur?: number | null): string {
-    return formatSessionTiming(start, end, dur);
+    return formatSessionTiming(start, end, dur, this.lang.lang());
+  }
+
+  formatCurrencyAmount(amount: number): string {
+    return formatLocalizedCurrency(amount, this.lang.lang());
   }
 
   saveChild(): void {
     const user = this.authService.currentUser();
     if (!user) {
-      this.toast.showError('يرجى تسجيل الدخول لحفظ بيانات الطفل');
+      this.toast.showError(this.lang.t('toast.loginFirst'));
       return;
     }
 
     if (!this.childName().trim()) {
-      this.toast.showError('يرجى كتابة اسم الطفل');
+      this.toast.showError(this.lang.t('toast.childNameRequired'));
       return;
     }
 
@@ -255,7 +270,7 @@ export class ChildrenComponent {
     if (this.isEditing()) {
       const existing = this.dataService.getChildById(this.editingChildId());
       if (!existing || existing.specialistId !== user.id) {
-        this.toast.showError('غير مصرح لك بتعديل هذا الطفل');
+        this.toast.showError(this.lang.t('toast.unauthorized'));
         return;
       }
       const updated: Child = {
@@ -272,6 +287,7 @@ export class ChildrenComponent {
         defaultStartTime: startVal,
         defaultEndTime: endVal,
         notes: this.childNotes().trim(),
+        sortOrder: existing.sortOrder,
         createdAt: existing.createdAt || getTodayString()
       };
       this.dataService.updateChild(updated);
@@ -298,47 +314,18 @@ export class ChildrenComponent {
   deleteChild(child: Child): void {
     const user = this.authService.currentUser();
     if (!user || child.specialistId !== user.id) {
-      this.toast.showError('غير مصرح');
+      this.toast.showError(this.lang.t('toast.unauthorized'));
       return;
     }
-    if (confirm(`تأكيد حذف الطفل "${child.name}"؟`)) {
+    if (confirm(this.lang.t('children.confirmDelete', { name: child.name }))) {
       this.dataService.deleteChild(child.id);
     }
-  }
-
-  // Today attendance directly from children card
-  getTodayStatus(childId: string): AttendanceStatus | 'unrecorded' {
-    const session = this.dataService.getTodaySessionForChild(childId);
-    return session ? session.status : 'unrecorded';
-  }
-
-  markTodayAttendance(child: Child, status: AttendanceStatus): void {
-    const user = this.authService.currentUser();
-    if (!user || child.specialistId !== user.id) {
-      this.toast.showError('يرجى تسجيل الدخول لتسجيل الحضور');
-      return;
-    }
-    const today = getTodayString();
-    const curStatus = this.getTodayStatus(child.id);
-
-    // Toggle off if already active!
-    if (curStatus === status) {
-      this.dataService.removeAttendance(child.id, today);
-      return;
-    }
-
-    const effectivePrice = this.getChildEffectivePrice(child);
-    this.dataService.recordAttendance(child.id, user.id, today, status, effectivePrice);
-  }
-
-  clearTodayAttendance(child: Child): void {
-    this.dataService.removeAttendance(child.id, getTodayString());
   }
 
   openEditModal(child: Child): void {
     const user = this.authService.currentUser();
     if (!user || child.specialistId !== user.id) {
-      this.toast.showError('غير مصرح');
+      this.toast.showError(this.lang.t('toast.unauthorized'));
       return;
     }
     this.isEditing.set(true);
@@ -377,8 +364,19 @@ export class ChildrenComponent {
     return this.getChildSessions(childId).filter(s => isBillableSessionStatus(s.status)).length;
   }
 
+  getChildTotalEarnings(childId: string): number {
+    return this.getChildSessions(childId).reduce(
+      (sum, s) => sum + this.dataService.getSessionEffectivePrice(s),
+      0
+    );
+  }
+
+  getSessionBillablePrice(session: SessionRecord): number {
+    return this.dataService.getSessionEffectivePrice(session);
+  }
+
   formatDate(dateStr: string): string {
-    return formatArabicDate(dateStr);
+    return formatLocalizedDate(dateStr, this.lang.lang());
   }
 
   getSpecialistName(specId: string): string {
@@ -386,6 +384,6 @@ export class ChildrenComponent {
     if (user && user.id === specId) {
       return user.name;
     }
-    return this.dataService.getSpecialistById(specId)?.name || 'غير محدد';
+    return this.dataService.getSpecialistById(specId)?.name || this.lang.t('common.notSpecified');
   }
 }

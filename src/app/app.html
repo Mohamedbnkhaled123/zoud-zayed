@@ -1,4 +1,4 @@
-<div class="app-shell">
+<div class="app-shell" [attr.dir]="languageService.dir()">
   <!-- Toast Notifications (Fixed overlay) -->
   <app-toast></app-toast>
 
@@ -12,17 +12,23 @@
   <!-- Main View Area -->
   <main class="main-content container">
     @switch (currentTab()) {
-      @case ('children') {
-        <app-children></app-children>
-      }
       @case ('days') {
         <app-attendance></app-attendance>
       }
+      @case ('children') {
+        @defer (on immediate) {
+          <app-children></app-children>
+        }
+      }
       @case ('dashboard') {
-        <app-dashboard></app-dashboard>
+        @defer (on immediate) {
+          <app-dashboard></app-dashboard>
+        }
       }
       @case ('admin-specialists') {
-        <app-admin-specialists></app-admin-specialists>
+        @defer (on immediate) {
+          <app-admin-specialists></app-admin-specialists>
+        }
       }
     }
   </main>
@@ -30,8 +36,10 @@
   <!-- Global Footer with Developer Attribution & Logo -->
   <app-footer></app-footer>
 
-  <!-- Auth Dialog (Only when requested) -->
+  <!-- Auth Dialog -->
   @if (isAuthModalOpen()) {
-    <app-auth-modal (closeModal)="closeAuthModal()"></app-auth-modal>
+    @defer (on immediate) {
+      <app-auth-modal (closeModal)="closeAuthModal()"></app-auth-modal>
+    }
   }
 </div>

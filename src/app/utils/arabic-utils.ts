@@ -393,6 +393,147 @@ export function formatCurrency(amount: number): string {
   return `${rounded.toLocaleString('ar-EG')} ج.م`;
 }
 
+export const CANONICAL_WEEK_DAYS = [
+  'السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'
+] as const;
+
+const WEEK_DAY_EN_MAP: Record<string, string> = {
+  'السبت': 'Saturday',
+  'الأحد': 'Sunday',
+  'الإثنين': 'Monday',
+  'الثلاثاء': 'Tuesday',
+  'الأربعاء': 'Wednesday',
+  'الخميس': 'Thursday',
+  'الجمعة': 'Friday'
+};
+
+export function translateWeekDay(arabicDay: string, lang: 'ar' | 'en'): string {
+  if (lang === 'en') {
+    return WEEK_DAY_EN_MAP[arabicDay] || arabicDay;
+  }
+  return arabicDay;
+}
+
+export function getMonthNames(lang: 'ar' | 'en'): string[] {
+  if (lang === 'en') {
+    return [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+  }
+  return [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+  ];
+}
+
+export function getShortWeekDays(lang: 'ar' | 'en'): string[] {
+  if (lang === 'en') {
+    return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  }
+  return ['أحد', 'إثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'];
+}
+
+export function formatLocalizedDate(dateString: string, lang: 'ar' | 'en'): string {
+  if (!dateString) return '';
+  if (lang === 'ar') return formatArabicDate(dateString);
+  try {
+    const [year, month, day] = dateString.split('-').map(Number);
+    const date = new Date(year, month - 1, day);
+    const enDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const enMonths = getMonthNames('en');
+    return `${enDays[date.getDay()]}, ${enMonths[date.getMonth()]} ${day}, ${year}`;
+  } catch {
+    return dateString;
+  }
+}
+
+export function formatLocalizedCurrency(amount: number, lang: 'ar' | 'en'): string {
+  const rounded = Math.round((amount || 0) * 100) / 100;
+  if (lang === 'en') {
+    return `${rounded.toLocaleString('en-US')} EGP`;
+  }
+  return `${rounded.toLocaleString('en-US')} ج.م`;
+}
+
+export function formatLocalizedNumber(num: number): string {
+  return (num || 0).toLocaleString('en-US');
+}
+
+/**
+ * Parses "HH:mm" into total minutes from midnight (0..1439)
+ */
+export function parseTimeToMinutes(timeStr?: string | null): number | null {
+  if (!timeStr) return null;
+  const parts = timeStr.trim().split(':');
+  if (parts.length < 2) return null;
+  const h = Number(parts[0]);
+  const m = Number(parts[1]);
+  if (isNaN(h) || isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
+export function formatMinutesToHHMM(totalMinutes: number): string {
+  const normalized = ((totalMinutes % (24 * 60)) + (24 * 60)) % (24 * 60);
+  const h = Math.floor(normalized / 60);
+  const m = normalized % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+export function computeEffectiveEndTime(
+  startTime?: string | null,
+  endTime?: string | null,
+  durationMinutes?: number | null
+): string | undefined {
+  if (endTime && parseTimeToMinutes(endTime) !== null) {
+    return endTime.trim();
+  }
+  const startMins = parseTimeToMinutes(startTime);
+  if (startMins !== null && durationMinutes && durationMinutes > 0) {
+    // Do not wrap past midnight back to 00:xx on the same day
+    if (startMins + durationMinutes >= 24 * 60) {
+      return undefined;
+    }
+    return formatMinutesToHHMM(startMins + durationMinutes);
+  }
+  return undefined;
+}
+
+export interface FreeTimeGap {
+  startTime: string;
+  endTime: string;
+  durationMinutes: number;
+}
+
+/**
+ * Computes free-time gap between the end of one session and start of the next.
+ * Returns null if times are missing, previous session crossed midnight before nextStart,
+ * or next session starts at/before previous end.
+ */
+export function calculateFreeTimeGap(
+  prevEndTime?: string | null,
+  nextStartTime?: string | null,
+  prevStartTime?: string | null
+): FreeTimeGap | null {
+  const prevEnd = parseTimeToMinutes(prevEndTime);
+  const nextStart = parseTimeToMinutes(nextStartTime);
+  if (prevEnd === null || nextStart === null) return null;
+
+  const prevStart = parseTimeToMinutes(prevStartTime);
+  if (prevStart !== null && prevEnd < prevStart && nextStart >= prevStart) {
+    // Previous session crossed midnight (e.g. 23:30 -> 00:15) while next session is still late evening
+    return null;
+  }
+
+  const diff = nextStart - prevEnd;
+  if (diff <= 0) return null;
+  return {
+    startTime: prevEndTime!.trim(),
+    endTime: nextStartTime!.trim(),
+    durationMinutes: diff
+  };
+}
+
 /**
  * Calculates duration in minutes from start and end time strings formatted as "HH:mm"
  */
@@ -414,32 +555,43 @@ export function calculateDurationMinutes(startTime?: string | null, endTime?: st
 /**
  * Formats a 24-hour "HH:mm" time string to Arabic 12-hour format e.g. "10:30 ص" or "02:15 م"
  */
-export function formatTime12Hour(timeStr?: string | null): string {
+export function formatTime12Hour(timeStr?: string | null, lang: 'ar' | 'en' = 'ar'): string {
   if (!timeStr) return '';
   const [h, m] = timeStr.split(':').map(Number);
   if (isNaN(h) || isNaN(m)) return timeStr;
 
-  const period = h >= 12 ? 'م' : 'ص';
+  const period = lang === 'en' ? (h >= 12 ? 'PM' : 'AM') : (h >= 12 ? 'م' : 'ص');
   const h12 = h % 12 === 0 ? 12 : h % 12;
   const mStr = String(m).padStart(2, '0');
   return `${h12}:${mStr} ${period}`;
 }
 
+export function formatLocalizedTime12Hour(timeStr?: string | null, lang: 'ar' | 'en' = 'ar'): string {
+  return formatTime12Hour(timeStr, lang);
+}
+
 /**
- * Formats full session timing text with start/end times and duration in Arabic
- * e.g. "10:00 ص - 10:45 ص (45 دقيقة)"
+ * Formats full session timing text with start/end times and duration
+ * e.g. "10:00 ص - 10:45 ص (45 دقيقة)" or "10:00 AM - 10:45 AM (45 min)"
  */
-export function formatSessionTiming(startTime?: string | null, endTime?: string | null, duration?: number | null): string {
-  const formattedStart = formatTime12Hour(startTime);
-  const formattedEnd = formatTime12Hour(endTime);
+export function formatSessionTiming(
+  startTime?: string | null,
+  endTime?: string | null,
+  duration?: number | null,
+  lang: 'ar' | 'en' = 'ar'
+): string {
+  const formattedStart = formatTime12Hour(startTime, lang);
+  const formattedEnd = formatTime12Hour(endTime, lang);
   const calcDur = (duration !== null && duration !== undefined) ? duration : calculateDurationMinutes(startTime, endTime);
+  const minUnit = lang === 'en' ? 'min' : 'دقيقة';
+  const startPrefix = lang === 'en' ? 'Start:' : 'بدء:';
 
   if (formattedStart && formattedEnd) {
-    return calcDur ? `${formattedStart} - ${formattedEnd} (${calcDur} دقيقة)` : `${formattedStart} - ${formattedEnd}`;
+    return calcDur ? `${formattedStart} - ${formattedEnd} (${calcDur} ${minUnit})` : `${formattedStart} - ${formattedEnd}`;
   } else if (formattedStart) {
-    return calcDur ? `بدء: ${formattedStart} (${calcDur} دقيقة)` : `بدء: ${formattedStart}`;
+    return calcDur ? `${startPrefix} ${formattedStart} (${calcDur} ${minUnit})` : `${startPrefix} ${formattedStart}`;
   } else if (calcDur) {
-    return `${calcDur} دقيقة`;
+    return `${calcDur} ${minUnit}`;
   }
   return '';
 }

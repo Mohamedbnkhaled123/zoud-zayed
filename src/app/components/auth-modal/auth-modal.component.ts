@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../services/toast.service';
+import { LanguageService } from '../../services/language.service';
 
 @Component({
   selector: 'app-auth-modal',
@@ -14,6 +15,7 @@ import { ToastService } from '../../services/toast.service';
 export class AuthModalComponent {
   readonly authService = inject(AuthService);
   readonly toast = inject(ToastService);
+  readonly lang = inject(LanguageService);
 
   @Output() closeModal = new EventEmitter<void>();
 
@@ -31,12 +33,12 @@ export class AuthModalComponent {
     const password = this.passwordInput();
 
     if (!name) {
-      this.errorMessage.set('يرجى إدخال الاسم');
+      this.errorMessage.set(this.lang.t('auth.errName'));
       return;
     }
 
     if (!password) {
-      this.errorMessage.set('يرجى إدخال كلمة المرور');
+      this.errorMessage.set(this.lang.t('auth.errPassword'));
       return;
     }
 

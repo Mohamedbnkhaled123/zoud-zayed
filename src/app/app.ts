@@ -9,6 +9,7 @@ import { AttendanceComponent } from './components/attendance/attendance.componen
 import { AdminSpecialistsComponent } from './components/admin-specialists/admin-specialists.component';
 import { AuthModalComponent } from './components/auth-modal/auth-modal.component';
 import { AuthService } from './services/auth.service';
+import { LanguageService } from './services/language.service';
 
 @Component({
   selector: 'app-root',
@@ -29,25 +30,33 @@ import { AuthService } from './services/auth.service';
 })
 export class App {
   readonly authService = inject(AuthService);
+  readonly languageService = inject(LanguageService);
 
-  readonly currentTab = signal<ActiveTab>('children');
+  // Days Log is the primary default home page
+  readonly currentTab = signal<ActiveTab>('days');
   readonly isAuthModalOpen = signal<boolean>(false);
 
   constructor() {
     effect(() => {
       if (!this.authService.isAdmin() && this.currentTab() === 'admin-specialists') {
-        this.currentTab.set('children');
+        this.currentTab.set('days');
       }
     });
   }
 
   setTab(tab: ActiveTab): void {
     if (tab === 'admin-specialists' && !this.authService.isAdmin()) {
-      this.currentTab.set('children');
+      this.currentTab.set('days');
       return;
     }
     this.currentTab.set(tab);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      try {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch {
+        // Ignore in non-browser environments like jsdom
+      }
+    }
   }
 
   openAuthModal(): void {
