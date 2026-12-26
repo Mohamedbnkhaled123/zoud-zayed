@@ -58,10 +58,6 @@
       }
 
       @if (mode() === 'register') {
-        <div class="register-notice">
-          {{ lang.t('auth.registerNotice') }}
-        </div>
-
         <div class="field-wrap">
           <label class="field-label">{{ lang.t('auth.nameLabel') }}</label>
           <div class="input-icon-box">
@@ -78,27 +74,15 @@
           </div>
         </div>
 
-        <div class="auth-form-row">
-          <div class="field-wrap flex-1">
-            <label class="field-label">{{ lang.t('auth.specialtyLabel') }}</label>
-            <input
-              type="text"
-              class="form-control"
-              [placeholder]="lang.t('auth.specialtyPlaceholder')"
-              [ngModel]="specialtyInput()"
-              (ngModelChange)="specialtyInput.set($event)" />
-          </div>
-
-          <div class="field-wrap flex-1">
-            <label class="field-label">{{ lang.t('auth.phoneLabel') }}</label>
-            <input
-              type="tel"
-              class="form-control ltr-input"
-              dir="ltr"
-              [placeholder]="lang.t('auth.phonePlaceholder')"
-              [ngModel]="phoneInput()"
-              (ngModelChange)="phoneInput.set($event)" />
-          </div>
+        <div class="field-wrap">
+          <label class="field-label">{{ lang.t('auth.phoneLabel') }}</label>
+          <input
+            type="tel"
+            class="form-control ltr-input"
+            dir="ltr"
+            [placeholder]="lang.t('auth.phonePlaceholder')"
+            [ngModel]="phoneInput()"
+            (ngModelChange)="phoneInput.set($event)" />
         </div>
       }
 
