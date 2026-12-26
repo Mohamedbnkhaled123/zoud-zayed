@@ -49,6 +49,19 @@
   }
 }
 
+.brand-logo-img {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+
+  @media (min-width: 640px) {
+    width: 42px;
+    height: 42px;
+  }
+}
+
 .brand-titles {
   display: flex;
   min-width: 0;
