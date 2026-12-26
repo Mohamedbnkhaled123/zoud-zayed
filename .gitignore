@@ -39,6 +39,12 @@ testem.log
 /typings
 __screenshots__/
 
+# Environment & generated secrets
+.env
+.env.*
+!.env.example
+src/app/firebase.env.ts
+
 # System files
 .DS_Store
 Thumbs.db

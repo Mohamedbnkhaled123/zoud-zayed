@@ -7,20 +7,13 @@ import {
   persistentMultipleTabManager,
   Firestore
 } from 'firebase/firestore';
+import { FIREBASE_ENV } from './firebase.env';
 
 export const ADMIN_EMAIL = 'ahmed.k.abdulsattar@gmail.com';
 export const ADMIN_WHATSAPP_NUMBER = '01028777709';
 export const ADMIN_WHATSAPP_INTL = '20102877709';
 
-export const firebaseConfig = {
-  apiKey: 'AIzaSyAzBwh8mjQ92iQP-bssr0Vr9QODSA0QKN0',
-  authDomain: 'zoud-system.firebaseapp.com',
-  projectId: 'zoud-system',
-  storageBucket: 'zoud-system.firebasestorage.app',
-  messagingSenderId: '343827482649',
-  appId: '1:343827482649:web:ac078c311a4bf18ab58288',
-  measurementId: 'G-BB9EMFC2P7'
-};
+export const firebaseConfig = { ...FIREBASE_ENV };
 
 export function isTestEnvironment(): boolean {
   const g = globalThis as Record<string, unknown>;
