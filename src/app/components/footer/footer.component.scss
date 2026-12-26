@@ -51,15 +51,6 @@
   gap: 8px;
   text-decoration: none;
   color: var(--text-secondary);
-  transition: color var(--transition-fast);
-
-  &:hover {
-    color: var(--color-primary);
-
-    .attribution-text {
-      color: var(--color-primary);
-    }
-  }
 }
 
 .attribution-text {
