@@ -29,7 +29,6 @@ export class AuthModalComponent {
 
   // Registration-only fields
   nameInput = signal<string>('');
-  phoneInput = signal<string>('');
   confirmPasswordInput = signal<string>('');
 
   errorMessage = signal<string>('');
@@ -97,7 +96,7 @@ export class AuthModalComponent {
       email,
       password,
       specialty: '',
-      phone: this.phoneInput().trim()
+      phone: ''
     });
 
     if (res.success) {

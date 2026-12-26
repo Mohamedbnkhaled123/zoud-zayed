@@ -68,21 +68,9 @@
             <input
               type="text"
               class="form-control auth-input"
-              [placeholder]="lang.t('auth.namePlaceholder')"
               [ngModel]="nameInput()"
               (ngModelChange)="nameInput.set($event); clearMessages()" />
           </div>
-        </div>
-
-        <div class="field-wrap">
-          <label class="field-label">{{ lang.t('auth.phoneLabel') }}</label>
-          <input
-            type="tel"
-            class="form-control ltr-input"
-            dir="ltr"
-            [placeholder]="lang.t('auth.phonePlaceholder')"
-            [ngModel]="phoneInput()"
-            (ngModelChange)="phoneInput.set($event)" />
         </div>
       }
 
@@ -99,7 +87,6 @@
             class="form-control auth-input ltr-input"
             dir="ltr"
             autocomplete="off"
-            [placeholder]="lang.t('auth.emailPlaceholder')"
             [ngModel]="emailInput()"
             (ngModelChange)="emailInput.set($event); clearMessages()" />
         </div>
@@ -153,7 +140,6 @@
               autocomplete="off"
               data-lpignore="true"
               data-form-type="other"
-              [placeholder]="lang.t('auth.confirmPasswordLabel')"
               [ngModel]="confirmPasswordInput()"
               (ngModelChange)="confirmPasswordInput.set($event); clearMessages()"
               (keyup.enter)="handleRegister()" />
