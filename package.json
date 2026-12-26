@@ -3,14 +3,10 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "prestart": "node scripts/set-env.mjs",
-    "start": "ng serve",
-    "prebuild": "node scripts/set-env.mjs",
-    "build": "ng build",
-    "prewatch": "node scripts/set-env.mjs",
-    "watch": "ng build --watch --configuration development",
-    "pretest": "node scripts/set-env.mjs",
-    "test": "ng test"
+    "start": "node scripts/set-env.mjs && ng serve",
+    "build": "node scripts/set-env.mjs && ng build",
+    "watch": "node scripts/set-env.mjs && ng build --watch --configuration development",
+    "test": "node scripts/set-env.mjs && ng test"
   },
   "private": true,
   "packageManager": "npm@11.20.0",

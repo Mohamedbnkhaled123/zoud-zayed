@@ -32,7 +32,20 @@ function loadDotEnv(filePath) {
 }
 
 const fileEnv = loadDotEnv(envPath);
-const readVar = key => process.env[key] ?? fileEnv[key] ?? '';
+
+function cleanValue(raw) {
+  if (!raw) return '';
+  let val = String(raw).trim();
+  if (
+    (val.startsWith('"') && val.endsWith('"')) ||
+    (val.startsWith("'") && val.endsWith("'"))
+  ) {
+    val = val.slice(1, -1).trim();
+  }
+  return val;
+}
+
+const readVar = key => cleanValue(process.env[key] ?? fileEnv[key] ?? '');
 
 const config = {
   apiKey: readVar('FIREBASE_API_KEY'),
@@ -49,4 +62,6 @@ export const FIREBASE_ENV = ${JSON.stringify(config, null, 2)} as const;
 `;
 
 fs.writeFileSync(outputPath, generated, 'utf8');
-console.log('Generated src/app/firebase.env.ts from environment variables.');
+console.log(
+  `Generated src/app/firebase.env.ts (apiKey: ${config.apiKey ? 'OK' : 'MISSING'}, projectId: ${config.projectId ? 'OK' : 'MISSING'}).`
+);

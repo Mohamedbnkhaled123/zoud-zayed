@@ -36,6 +36,13 @@ export function getFirebaseInstances(): {
     return null;
   }
 
+  if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
+    console.warn(
+      '[Zowad] Firebase environment variables (FIREBASE_API_KEY / FIREBASE_PROJECT_ID) are missing. Running in local fallback mode.'
+    );
+    return null;
+  }
+
   if (!cachedApp) {
     cachedApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
   }
