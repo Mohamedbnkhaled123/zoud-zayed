@@ -182,6 +182,12 @@ export class ChildrenComponent {
     }
   }
 
+  async migrateLegacyData(): Promise<void> {
+    const user = this.authService.currentUser();
+    if (!user || !user.isActive) return;
+    await this.dataService.migrateLegacyLocalDataToCloud(user.id);
+  }
+
   openAddModal(): void {
     const user = this.authService.currentUser();
     if (!user) {

@@ -113,6 +113,8 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
 
     // Children Page
     'children.addChild': 'إضافة طفل',
+    'children.migrateLocalBtn': 'رفع البيانات المحلية ({count})',
+    'children.migratingLocal': 'جاري الرفع...',
     'children.enablePricing': 'حساب أسعار الجلسات',
     'children.allDiagnoses': 'جميع الحالات',
     'children.classifyByDay': 'تصنيف الأطفال حسب اليوم',
@@ -461,6 +463,8 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
 
     // Children Page
     'children.addChild': 'Add Child',
+    'children.migrateLocalBtn': 'Upload local data ({count})',
+    'children.migratingLocal': 'Uploading...',
     'children.enablePricing': 'Calculate session fees',
     'children.allDiagnoses': 'All diagnoses',
     'children.classifyByDay': 'Filter children by day',

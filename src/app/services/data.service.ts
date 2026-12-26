@@ -31,6 +31,7 @@ export class DataService {
   private readonly SESSIONS_KEY = 'zowad_sessions_v1';
   private readonly SETTINGS_KEY = 'zowad_settings_v1';
   private readonly DAY_ORDERS_KEY = 'zowad_day_orders_v1';
+  private readonly LEGACY_MIGRATED_KEY = 'zowad_legacy_migrated_v1';
 
   private activeCloudUid: string | null = null;
   private cloudUnsubscribers: (() => void)[] = [];
@@ -41,6 +42,8 @@ export class DataService {
   readonly sessions = signal<SessionRecord[]>([]);
   readonly dayItemOrders = signal<Record<string, string[]>>({});
   readonly isSyncing = signal<boolean>(false);
+  readonly isMigratingLegacy = signal<boolean>(false);
+  readonly legacyLocalSummary = signal<{ childrenCount: number; sessionsCount: number } | null>(null);
   readonly settings = signal<SystemSettings>({
     enablePriceCalculation: false,
     defaultSessionPrice: 0,
@@ -50,6 +53,113 @@ export class DataService {
   constructor() {
     if (!this.firebase.isEnabled) {
       this.loadFromStorage();
+    } else {
+      this.detectLegacyLocalData();
+    }
+  }
+
+  /**
+   * Detects pre-Firebase localStorage data (zowad_children_v1 / zowad_sessions_v1)
+   * so the user can upload it to Cloud Firestore with one click.
+   */
+  detectLegacyLocalData(): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      if (localStorage.getItem(this.LEGACY_MIGRATED_KEY) === 'true') {
+        this.legacyLocalSummary.set(null);
+        return;
+      }
+      const rawChildren = localStorage.getItem(this.CHILDREN_KEY);
+      const rawSessions = localStorage.getItem(this.SESSIONS_KEY);
+      const parsedChildren: Child[] = rawChildren ? JSON.parse(rawChildren) : [];
+      const parsedSessions: SessionRecord[] = rawSessions ? JSON.parse(rawSessions) : [];
+
+      if (parsedChildren.length > 0 || parsedSessions.length > 0) {
+        this.legacyLocalSummary.set({
+          childrenCount: parsedChildren.length,
+          sessionsCount: parsedSessions.length
+        });
+      } else {
+        this.legacyLocalSummary.set(null);
+      }
+    } catch {
+      this.legacyLocalSummary.set(null);
+    }
+  }
+
+  /**
+   * Uploads pre-Firebase localStorage children, sessions, settings, and manual ordering
+   * to the active user's Cloud Firestore workspace silently (no toast notifications).
+   */
+  async migrateLegacyLocalDataToCloud(uid: string): Promise<boolean> {
+    if (!uid || typeof localStorage === 'undefined' || this.isMigratingLegacy()) {
+      return false;
+    }
+
+    this.isMigratingLegacy.set(true);
+    try {
+      const rawChildren = localStorage.getItem(this.CHILDREN_KEY);
+      const rawSessions = localStorage.getItem(this.SESSIONS_KEY);
+      const rawSettings = localStorage.getItem(this.SETTINGS_KEY);
+      const rawDayOrders = localStorage.getItem(this.DAY_ORDERS_KEY);
+
+      const legacyChildren: Child[] = rawChildren ? JSON.parse(rawChildren) : [];
+      const legacySessions: SessionRecord[] = rawSessions ? JSON.parse(rawSessions) : [];
+      const legacySettings: Partial<SystemSettings> | null = rawSettings ? JSON.parse(rawSettings) : null;
+      const legacyDayOrders: Record<string, string[]> | null = rawDayOrders ? JSON.parse(rawDayOrders) : null;
+
+      if (legacyChildren.length === 0 && legacySessions.length === 0) {
+        this.legacyLocalSummary.set(null);
+        return false;
+      }
+
+      const existingChildIds = new Set(this.children().map(c => c.id));
+      const existingSessionIds = new Set(this.sessions().map(s => s.id));
+
+      const childrenToUpload: Child[] = legacyChildren
+        .filter(c => !existingChildIds.has(c.id))
+        .map(c => ({ ...c, specialistId: uid }));
+
+      const sessionsToUpload: SessionRecord[] = legacySessions
+        .filter(s => !existingSessionIds.has(s.id))
+        .map(s => ({ ...s, specialistId: uid }));
+
+      if (this.firebase.isEnabled) {
+        const chunkSize = 400;
+        for (let i = 0; i < childrenToUpload.length; i += chunkSize) {
+          await this.firebase.saveChildrenBatch(childrenToUpload.slice(i, i + chunkSize));
+        }
+        await this.firebase.saveSessionsBatch(sessionsToUpload);
+      }
+
+      if (childrenToUpload.length > 0) {
+        this.children.update(list => [...list, ...childrenToUpload]);
+      }
+      if (sessionsToUpload.length > 0) {
+        this.sessions.update(list => [...list, ...sessionsToUpload]);
+      }
+      if (legacySettings) {
+        this.settings.update(s => ({
+          ...s,
+          enablePriceCalculation: Boolean(legacySettings.enablePriceCalculation),
+          defaultSessionPrice: Number(legacySettings.defaultSessionPrice) || 0
+        }));
+      }
+      if (legacyDayOrders && Object.keys(legacyDayOrders).length > 0) {
+        this.dayItemOrders.update(cur => ({ ...legacyDayOrders, ...cur }));
+      }
+
+      this.persist();
+      this.syncUserPrefsToCloud();
+
+      localStorage.setItem(this.LEGACY_MIGRATED_KEY, 'true');
+      this.legacyLocalSummary.set(null);
+      return true;
+    } catch (err) {
+      console.error('Failed to migrate legacy local data to Firestore:', err);
+      return false;
+    } finally {
+      this.isMigratingLegacy.set(false);
     }
   }
 

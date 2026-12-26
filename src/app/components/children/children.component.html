@@ -10,6 +10,27 @@
         <span>{{ lang.t('children.addChild') }}</span>
       </button>
 
+      @if (authService.isActiveUser() && dataService.legacyLocalSummary(); as legacy) {
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          [disabled]="dataService.isMigratingLegacy()"
+          (click)="migrateLegacyData()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="mini-icon">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <span>
+            {{
+              dataService.isMigratingLegacy()
+                ? lang.t('children.migratingLocal')
+                : lang.t('children.migrateLocalBtn', { count: legacy.childrenCount + legacy.sessionsCount })
+            }}
+          </span>
+        </button>
+      }
+
       <div class="pricing-option-bar">
         <label class="toggle-pill-label">
           <input

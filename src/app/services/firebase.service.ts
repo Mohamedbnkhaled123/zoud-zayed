@@ -227,6 +227,18 @@ export class FirebaseService {
     await setDoc(doc(this.instances.db, 'sessions', session.id), stripUndefined(session));
   }
 
+  async saveSessionsBatch(sessions: SessionRecord[]): Promise<void> {
+    if (!this.instances || sessions.length === 0) return;
+    const chunkSize = 400;
+    for (let i = 0; i < sessions.length; i += chunkSize) {
+      const batch = writeBatch(this.instances.db);
+      for (const session of sessions.slice(i, i + chunkSize)) {
+        batch.set(doc(this.instances.db, 'sessions', session.id), stripUndefined(session));
+      }
+      await batch.commit();
+    }
+  }
+
   async deleteSession(sessionId: string): Promise<void> {
     if (!this.instances) return;
     await deleteDoc(doc(this.instances.db, 'sessions', sessionId));
