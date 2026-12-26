@@ -1,12 +1,14 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DataService } from '../../services/data.service';
 import { AuthService, ADMIN_USER } from '../../services/auth.service';
 import { ToastService } from '../../services/toast.service';
 import { LanguageService } from '../../services/language.service';
-import { Specialist, isBillableSessionStatus } from '../../models';
-import { formatLocalizedDate, getTodayString } from '../../utils/arabic-utils';
+import { Specialist } from '../../models';
+import { formatLocalizedDate } from '../../utils/arabic-utils';
+
+export type SpecialistStatusTab = 'all' | 'inactive' | 'active';
 
 @Component({
   selector: 'app-admin-specialists',
@@ -23,46 +25,71 @@ export class AdminSpecialistsComponent {
 
   readonly adminName = ADMIN_USER.name;
 
-  newSpecName = signal<string>('');
-  newSpecSpecialty = signal<string>('');
-  newSpecPhone = signal<string>('');
-  newSpecCreatedAt = signal<string>(getTodayString());
+  readonly statusTab = signal<SpecialistStatusTab>('all');
+  readonly searchQuery = signal<string>('');
 
-  showAddModal = signal<boolean>(false);
+  readonly allSpecialists = computed(() => {
+    // Sort pending/inactive first so Admin immediately spots new registrations
+    return [...this.dataService.specialists()].sort((a, b) => {
+      if (a.isActive !== b.isActive) {
+        return a.isActive ? 1 : -1;
+      }
+      return (b.createdAt || '').localeCompare(a.createdAt || '');
+    });
+  });
 
-  openAddModal(): void {
-    this.newSpecName.set('');
-    this.newSpecSpecialty.set('');
-    this.newSpecPhone.set('');
-    this.newSpecCreatedAt.set(getTodayString());
-    this.showAddModal.set(true);
+  readonly inactiveSpecialists = computed(() =>
+    this.allSpecialists().filter(s => !s.isActive)
+  );
+
+  readonly activeSpecialists = computed(() =>
+    this.allSpecialists().filter(s => s.isActive)
+  );
+
+  readonly filteredSpecialists = computed(() => {
+    const tab = this.statusTab();
+    const query = this.searchQuery().trim().toLowerCase();
+
+    let list = this.allSpecialists();
+    if (tab === 'inactive') {
+      list = this.inactiveSpecialists();
+    } else if (tab === 'active') {
+      list = this.activeSpecialists();
+    }
+
+    if (query) {
+      list = list.filter(
+        s =>
+          s.name.toLowerCase().includes(query) ||
+          (s.email && s.email.toLowerCase().includes(query)) ||
+          (s.specialty && s.specialty.toLowerCase().includes(query)) ||
+          (s.phone && s.phone.includes(query))
+      );
+    }
+
+    return list;
+  });
+
+  setStatusTab(tab: SpecialistStatusTab): void {
+    this.statusTab.set(tab);
   }
 
-  closeAddModal(): void {
-    this.showAddModal.set(false);
-  }
-
-  addSpecialist(): void {
+  activateSpecialist(spec: Specialist): void {
     if (!this.authService.isAdmin()) {
       this.toast.showError(this.lang.t('toast.adminOnly'));
       return;
     }
+    this.dataService.setSpecialistActive(spec.id, true);
+  }
 
-    if (!this.newSpecName().trim()) {
-      this.toast.showError(this.lang.t('toast.specNameRequired'));
+  deactivateSpecialist(spec: Specialist): void {
+    if (!this.authService.isAdmin()) {
+      this.toast.showError(this.lang.t('toast.adminOnly'));
       return;
     }
-
-    const createdDate = this.newSpecCreatedAt().trim() || getTodayString();
-
-    this.dataService.addSpecialist(
-      this.newSpecName().trim(),
-      this.newSpecSpecialty().trim(),
-      this.newSpecPhone().trim(),
-      createdDate
-    );
-
-    this.closeAddModal();
+    if (confirm(this.lang.t('admin.confirmDeactivate', { name: spec.name }))) {
+      this.dataService.setSpecialistActive(spec.id, false);
+    }
   }
 
   deleteSpecialist(spec: Specialist): void {
@@ -74,17 +101,6 @@ export class AdminSpecialistsComponent {
     if (confirm(this.lang.t('admin.confirmDelete', { name: spec.name }))) {
       this.dataService.deleteSpecialist(spec.id);
     }
-  }
-
-  getSpecialistChildrenCount(specId: string): number {
-    return this.dataService.children().filter(c => c.specialistId === specId).length;
-  }
-
-  getSpecialistSessionsCount(specId: string): number {
-    return this.dataService
-      .sessions()
-      .filter(s => s.specialistId === specId && isBillableSessionStatus(s.status))
-      .length;
   }
 
   formatDate(dateStr: string): string {

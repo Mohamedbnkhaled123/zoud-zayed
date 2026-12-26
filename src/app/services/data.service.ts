@@ -5,6 +5,7 @@ import {
   CoverChildProfile,
   SessionRecord,
   SystemSettings,
+  UserCloudSettings,
   AttendanceStatus,
   isBillableSessionStatus
 } from '../models';
@@ -15,6 +16,7 @@ import {
 } from '../utils/arabic-utils';
 import { ToastService } from './toast.service';
 import { LanguageService } from './language.service';
+import { FirebaseService } from './firebase.service';
 
 @Injectable({
   providedIn: 'root'
@@ -22,6 +24,7 @@ import { LanguageService } from './language.service';
 export class DataService {
   private readonly toast = inject(ToastService);
   private readonly lang = inject(LanguageService);
+  private readonly firebase = inject(FirebaseService);
 
   private readonly SPECIALISTS_KEY = 'zowad_specialists_v1';
   private readonly CHILDREN_KEY = 'zowad_children_v1';
@@ -29,11 +32,15 @@ export class DataService {
   private readonly SETTINGS_KEY = 'zowad_settings_v1';
   private readonly DAY_ORDERS_KEY = 'zowad_day_orders_v1';
 
+  private activeCloudUid: string | null = null;
+  private cloudUnsubscribers: (() => void)[] = [];
+
   // State Signals - Empty by default (No hardcoded dummy data)
   readonly specialists = signal<Specialist[]>([]);
   readonly children = signal<Child[]>([]);
   readonly sessions = signal<SessionRecord[]>([]);
   readonly dayItemOrders = signal<Record<string, string[]>>({});
+  readonly isSyncing = signal<boolean>(false);
   readonly settings = signal<SystemSettings>({
     enablePriceCalculation: false,
     defaultSessionPrice: 0,
@@ -41,7 +48,167 @@ export class DataService {
   });
 
   constructor() {
-    this.loadFromStorage();
+    if (!this.firebase.isEnabled) {
+      this.loadFromStorage();
+    }
+  }
+
+  /**
+   * Binds real-time Firestore listeners for the authenticated active user.
+   */
+  bindToUser(uid: string, isAdmin: boolean, isActive: boolean): void {
+    this.unbindFirestore(false);
+
+    if (!isActive && !isAdmin) {
+      this.clearInMemoryWorkspace();
+      return;
+    }
+
+    this.activeCloudUid = uid;
+
+    if (!this.firebase.isEnabled) {
+      return;
+    }
+
+    // Load cached offline data immediately while live Firestore snapshot connects
+    this.loadScopedCache(uid);
+    this.isSyncing.set(true);
+
+    let pendingStreams = isAdmin ? 3 : 2;
+    const markStreamReady = () => {
+      pendingStreams = Math.max(0, pendingStreams - 1);
+      if (pendingStreams === 0) {
+        this.isSyncing.set(false);
+      }
+    };
+
+    const unsubChildren = this.firebase.subscribeUserChildren(
+      uid,
+      list => {
+        this.children.set(list);
+        this.persist();
+        markStreamReady();
+      },
+      err => {
+        console.error('Firestore children sync error:', err);
+        markStreamReady();
+      }
+    );
+
+    const unsubSessions = this.firebase.subscribeUserSessions(
+      uid,
+      list => {
+        this.sessions.set(list);
+        this.persist();
+        markStreamReady();
+      },
+      err => {
+        console.error('Firestore sessions sync error:', err);
+        markStreamReady();
+      }
+    );
+
+    this.cloudUnsubscribers.push(unsubChildren, unsubSessions);
+
+    if (isAdmin) {
+      const unsubSpecs = this.firebase.subscribeAllSpecialists(
+        list => {
+          this.specialists.set(list);
+          this.persist();
+          markStreamReady();
+        },
+        err => {
+          console.error('Firestore specialists sync error:', err);
+          markStreamReady();
+        }
+      );
+      this.cloudUnsubscribers.push(unsubSpecs);
+    } else {
+      this.specialists.set([]);
+    }
+  }
+
+  /**
+   * Applies synced per-specialist settings and manual day orders from users/{uid}.
+   */
+  applyCloudUserPrefs(cloudSettings?: UserCloudSettings, cloudDayOrders?: Record<string, string[]>): void {
+    if (cloudSettings) {
+      this.settings.update(s => ({
+        ...s,
+        enablePriceCalculation: Boolean(cloudSettings.enablePriceCalculation),
+        defaultSessionPrice: Number(cloudSettings.defaultSessionPrice) || 0
+      }));
+    }
+    if (cloudDayOrders) {
+      this.dayItemOrders.set(cloudDayOrders);
+    }
+    this.persist();
+  }
+
+  /**
+   * Unsubscribes all active Firestore listeners (e.g. on logout or deactivation).
+   */
+  unbindFirestore(clearState = true): void {
+    for (const unsub of this.cloudUnsubscribers) {
+      try {
+        unsub();
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+    this.cloudUnsubscribers = [];
+    this.activeCloudUid = null;
+    this.isSyncing.set(false);
+
+    if (clearState) {
+      this.clearInMemoryWorkspace();
+    }
+  }
+
+  private clearInMemoryWorkspace(): void {
+    this.children.set([]);
+    this.sessions.set([]);
+    this.specialists.set([]);
+    this.dayItemOrders.set({});
+    this.settings.update(s => ({
+      ...s,
+      enablePriceCalculation: false,
+      defaultSessionPrice: 0
+    }));
+  }
+
+  private loadScopedCache(uid: string): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      const storedChildren = localStorage.getItem(`${this.CHILDREN_KEY}_${uid}`);
+      const storedSessions = localStorage.getItem(`${this.SESSIONS_KEY}_${uid}`);
+      const storedSettings = localStorage.getItem(`${this.SETTINGS_KEY}_${uid}`);
+      const storedDayOrders = localStorage.getItem(`${this.DAY_ORDERS_KEY}_${uid}`);
+
+      if (storedChildren) this.children.set(JSON.parse(storedChildren));
+      if (storedSessions) this.sessions.set(JSON.parse(storedSessions));
+      if (storedSettings) {
+        const parsed = JSON.parse(storedSettings);
+        this.settings.update(s => ({ ...s, ...parsed }));
+      }
+      if (storedDayOrders) this.dayItemOrders.set(JSON.parse(storedDayOrders));
+    } catch {
+      // Ignore corrupt cache
+    }
+  }
+
+  private syncUserPrefsToCloud(): void {
+    if (!this.firebase.isEnabled || !this.activeCloudUid) return;
+    const curSettings = this.settings();
+    this.firebase
+      .setUserProfile(this.activeCloudUid, {
+        settings: {
+          enablePriceCalculation: curSettings.enablePriceCalculation,
+          defaultSessionPrice: curSettings.defaultSessionPrice
+        },
+        dayItemOrders: this.dayItemOrders()
+      })
+      .catch(err => console.error('Failed to sync user preferences to Firestore', err));
   }
 
   private loadFromStorage(): void {
@@ -77,23 +244,41 @@ export class DataService {
   private persist(): void {
     if (typeof localStorage === 'undefined') return;
     try {
-      localStorage.setItem(this.SPECIALISTS_KEY, JSON.stringify(this.specialists()));
-      localStorage.setItem(this.CHILDREN_KEY, JSON.stringify(this.children()));
-      localStorage.setItem(this.SESSIONS_KEY, JSON.stringify(this.sessions()));
-      localStorage.setItem(this.SETTINGS_KEY, JSON.stringify(this.settings()));
-      localStorage.setItem(this.DAY_ORDERS_KEY, JSON.stringify(this.dayItemOrders()));
+      if (this.firebase.isEnabled && this.activeCloudUid) {
+        const uid = this.activeCloudUid;
+        localStorage.setItem(`${this.CHILDREN_KEY}_${uid}`, JSON.stringify(this.children()));
+        localStorage.setItem(`${this.SESSIONS_KEY}_${uid}`, JSON.stringify(this.sessions()));
+        localStorage.setItem(`${this.SETTINGS_KEY}_${uid}`, JSON.stringify(this.settings()));
+        localStorage.setItem(`${this.DAY_ORDERS_KEY}_${uid}`, JSON.stringify(this.dayItemOrders()));
+      } else {
+        localStorage.setItem(this.SPECIALISTS_KEY, JSON.stringify(this.specialists()));
+        localStorage.setItem(this.CHILDREN_KEY, JSON.stringify(this.children()));
+        localStorage.setItem(this.SESSIONS_KEY, JSON.stringify(this.sessions()));
+        localStorage.setItem(this.SETTINGS_KEY, JSON.stringify(this.settings()));
+        localStorage.setItem(this.DAY_ORDERS_KEY, JSON.stringify(this.dayItemOrders()));
+      }
     } catch (e) {
       console.error('Failed to save to localStorage', e);
     }
   }
 
   // Specialist Actions
-  addSpecialist(name: string, specialty: string, phone: string, createdAt?: string): Specialist {
+  addSpecialist(
+    name: string,
+    specialty: string,
+    phone: string,
+    createdAt?: string,
+    email = '',
+    isActive = false
+  ): Specialist {
     const newSpecialist: Specialist = {
       id: 'spec-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
       name: name.trim(),
+      email: email.trim().toLowerCase(),
       specialty: specialty.trim(),
       phone: phone.trim(),
+      role: 'specialist',
+      isActive,
       password: '',
       isPasswordSet: false,
       createdAt: createdAt && createdAt.trim() ? createdAt.trim() : getTodayString()
@@ -101,13 +286,66 @@ export class DataService {
 
     this.specialists.update(list => [...list, newSpecialist]);
     this.persist();
+    if (this.firebase.isEnabled) {
+      this.firebase
+        .setUserProfile(newSpecialist.id, { ...newSpecialist, role: 'specialist' })
+        .catch(err => console.error('Failed to save specialist to Firestore', err));
+    }
     this.toast.showSuccess(this.lang.t('toast.specialistAdded', { name: newSpecialist.name }));
     return newSpecialist;
+  }
+
+  registerSpecialistProfile(profile: Specialist): void {
+    this.specialists.update(list => {
+      const exists = list.some(s => s.id === profile.id);
+      if (exists) {
+        return list.map(s => (s.id === profile.id ? profile : s));
+      }
+      return [profile, ...list];
+    });
+    this.persist();
+  }
+
+  setSpecialistActive(id: string, isActive: boolean): void {
+    const spec = this.specialists().find(s => s.id === id);
+    if (!spec) return;
+
+    this.specialists.update(list =>
+      list.map(s => (s.id === id ? { ...s, isActive } : s))
+    );
+    this.persist();
+
+    if (this.firebase.isEnabled) {
+      this.firebase
+        .setUserProfile(id, { isActive })
+        .catch(err => {
+          console.error('Failed to update specialist active status in Firestore', err);
+          this.toast.showError(this.lang.t('toast.syncError'));
+        });
+    }
+
+    if (isActive) {
+      this.toast.showSuccess(this.lang.t('toast.specialistActivated', { name: spec.name }));
+    } else {
+      this.toast.showInfo(this.lang.t('toast.specialistDeactivated', { name: spec.name }));
+    }
   }
 
   updateSpecialist(updated: Specialist): void {
     this.specialists.update(list => list.map(s => (s.id === updated.id ? updated : s)));
     this.persist();
+    if (this.firebase.isEnabled) {
+      this.firebase
+        .setUserProfile(updated.id, {
+          name: updated.name,
+          email: updated.email,
+          specialty: updated.specialty,
+          phone: updated.phone,
+          isActive: updated.isActive,
+          createdAt: updated.createdAt
+        })
+        .catch(err => console.error('Failed to update specialist in Firestore', err));
+    }
     this.toast.showSuccess(this.lang.t('toast.updated'));
   }
 
@@ -117,6 +355,11 @@ export class DataService {
 
     this.specialists.update(list => list.filter(s => s.id !== id));
     this.persist();
+    if (this.firebase.isEnabled) {
+      this.firebase
+        .deleteUserProfile(id)
+        .catch(err => console.error('Failed to delete specialist from Firestore', err));
+    }
     this.toast.showInfo(this.lang.t('toast.deleted'));
   }
 
@@ -142,6 +385,11 @@ export class DataService {
 
     this.children.update(list => [...list, newChild]);
     this.persist();
+    if (this.firebase.isEnabled && this.activeCloudUid) {
+      this.firebase
+        .saveChild(newChild)
+        .catch(err => console.error('Failed to save child to Firestore', err));
+    }
     this.toast.showSuccess(this.lang.t('toast.childAdded', { name: newChild.name }));
     return newChild;
   }
@@ -161,6 +409,11 @@ export class DataService {
 
     this.children.update(list => [...list, ...newChildren]);
     this.persist();
+    if (this.firebase.isEnabled && this.activeCloudUid) {
+      this.firebase
+        .saveChildrenBatch(newChildren)
+        .catch(err => console.error('Failed to batch-save children to Firestore', err));
+    }
     this.toast.showSuccess(this.lang.t('toast.childrenAdded', { count: newChildren.length }));
     return newChildren;
   }
@@ -168,6 +421,11 @@ export class DataService {
   updateChild(updated: Child): void {
     this.children.update(list => list.map(c => (c.id === updated.id ? updated : c)));
     this.persist();
+    if (this.firebase.isEnabled && this.activeCloudUid) {
+      this.firebase
+        .saveChild(updated)
+        .catch(err => console.error('Failed to update child in Firestore', err));
+    }
     this.toast.showSuccess(this.lang.t('toast.updated'));
   }
 
@@ -195,10 +453,20 @@ export class DataService {
     const child = this.children().find(c => c.id === id);
     if (!child) return;
 
+    const childSessionIds = this.sessions()
+      .filter(s => s.childId === id)
+      .map(s => s.id);
+
     this.children.update(list => list.filter(c => c.id !== id));
     this.sessions.update(list => list.filter(s => s.childId !== id));
     this.pruneKeyFromDayOrders(`child:${id}`);
     this.persist();
+    if (this.firebase.isEnabled && this.activeCloudUid) {
+      this.firebase
+        .deleteChildAndSessions(id, childSessionIds)
+        .catch(err => console.error('Failed to delete child from Firestore', err));
+      this.syncUserPrefsToCloud();
+    }
     this.toast.showInfo(this.lang.t('toast.deleted'));
   }
 
@@ -264,6 +532,14 @@ export class DataService {
     }
 
     this.persist();
+    if (this.firebase.isEnabled && this.activeCloudUid) {
+      this.firebase
+        .saveChildrenBatch(normalized)
+        .catch(err => console.error('Failed to save reordered children to Firestore', err));
+      if (ordersChanged) {
+        this.syncUserPrefsToCloud();
+      }
+    }
     return true;
   }
 
@@ -293,8 +569,10 @@ export class DataService {
         .filter(k => k.startsWith('child:'))
         .map(k => k.slice('child:'.length));
       this.reorderChild(itemKey.slice('child:'.length), direction, regularVisibleIds, dateKey);
+      this.syncUserPrefsToCloud();
     } else {
       this.persist();
+      this.syncUserPrefsToCloud();
     }
 
     return true;
@@ -380,6 +658,11 @@ export class DataService {
     }
 
     this.persist();
+    if (this.firebase.isEnabled && this.activeCloudUid) {
+      this.firebase
+        .saveSession(recordedSession)
+        .catch(err => console.error('Failed to save session to Firestore', err));
+    }
 
     const childName = child?.name || recordedSession.coverChildData?.name || this.lang.t('common.unknownChild');
     this.notifySessionRecorded(recordedSession, childName, previousSnapshot);
@@ -440,6 +723,11 @@ export class DataService {
 
     this.sessions.update(list => [...list, recordedSession]);
     this.persist();
+    if (this.firebase.isEnabled && this.activeCloudUid) {
+      this.firebase
+        .saveSession(recordedSession)
+        .catch(err => console.error('Failed to save extra cover session to Firestore', err));
+    }
 
     this.notifySessionRecorded(recordedSession, recordedSession.coverChildData!.name, null);
     return recordedSession;
@@ -458,6 +746,11 @@ export class DataService {
     list[idx] = updatedSession;
     this.sessions.set(list);
     this.persist();
+    if (this.firebase.isEnabled && this.activeCloudUid) {
+      this.firebase
+        .saveSession(updatedSession)
+        .catch(err => console.error('Failed to update session status in Firestore', err));
+    }
 
     const childName = this.getSessionChildName(updatedSession);
     this.notifySessionRecorded(updatedSession, childName, previousSnapshot);
@@ -519,9 +812,20 @@ export class DataService {
       } else {
         this.sessions.update(list => [...list, previousSnapshot]);
       }
+      if (this.firebase.isEnabled && this.activeCloudUid) {
+        this.firebase
+          .saveSession(previousSnapshot)
+          .catch(err => console.error('Failed to restore session snapshot in Firestore', err));
+      }
     } else {
       this.sessions.update(list => list.filter(s => s.id !== sessionId));
       this.pruneKeyFromDayOrders(`session:${sessionId}`);
+      if (this.firebase.isEnabled && this.activeCloudUid) {
+        this.firebase
+          .deleteSession(sessionId)
+          .catch(err => console.error('Failed to delete undone session from Firestore', err));
+        this.syncUserPrefsToCloud();
+      }
     }
 
     this.persist();
@@ -539,6 +843,12 @@ export class DataService {
     this.sessions.update(list => list.filter(s => s.id !== sessionId));
     this.pruneKeyFromDayOrders(`session:${sessionId}`);
     this.persist();
+    if (this.firebase.isEnabled && this.activeCloudUid) {
+      this.firebase
+        .deleteSession(sessionId)
+        .catch(err => console.error('Failed to undo session in Firestore', err));
+      this.syncUserPrefsToCloud();
+    }
     this.toast.showInfo(this.lang.t('toast.sessionUndone'));
     return true;
   }
@@ -553,9 +863,20 @@ export class DataService {
     const existing = this.sessions().find(matches);
     if (!existing) return false;
 
+    const toDeleteIds = this.sessions().filter(matches).map(s => s.id);
     this.sessions.update(list => list.filter(s => !matches(s)));
-    this.pruneKeyFromDayOrders(`session:${existing.id}`);
+    for (const delId of toDeleteIds) {
+      this.pruneKeyFromDayOrders(`session:${delId}`);
+    }
     this.persist();
+    if (this.firebase.isEnabled && this.activeCloudUid) {
+      for (const delId of toDeleteIds) {
+        this.firebase
+          .deleteSession(delId)
+          .catch(err => console.error('Failed to delete session from Firestore', err));
+      }
+      this.syncUserPrefsToCloud();
+    }
 
     const childName = child?.name || existing.coverChildData?.name || this.lang.t('common.unknownChild');
     this.toast.showInfo(this.lang.t('toast.attendanceCleared', { name: childName }));
@@ -570,6 +891,7 @@ export class DataService {
   setPriceCalculationEnabled(enabled: boolean): void {
     this.settings.update(s => ({ ...s, enablePriceCalculation: enabled }));
     this.persist();
+    this.syncUserPrefsToCloud();
     if (enabled) {
       this.toast.showSuccess(this.lang.t('toast.pricingEnabled'));
     } else {
@@ -582,6 +904,7 @@ export class DataService {
     const validPrice = isNaN(num) || num < 0 ? 0 : num;
     this.settings.update(s => ({ ...s, defaultSessionPrice: validPrice }));
     this.persist();
+    this.syncUserPrefsToCloud();
   }
 
   // Computed queries & helpers

@@ -2,7 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { App } from './app';
 import { ChildrenComponent } from './components/children/children.component';
 import { DataService } from './services/data.service';
-import { AuthService } from './services/auth.service';
+import { AuthService, ADMIN_EMAIL } from './services/auth.service';
+import { AdminSpecialistsComponent } from './components/admin-specialists/admin-specialists.component';
+import { stripUndefined } from './services/firebase.service';
 import {
   normalizeArabicText,
   areArabicNamesEqual,
@@ -223,15 +225,37 @@ describe('DataService (Zero Dummy Data)', () => {
   });
 });
 
-describe('AuthService', () => {
+async function loginActiveSpecialist(
+  authService: AuthService,
+  dataService: DataService,
+  name: string,
+  specialty = '',
+  email?: string
+) {
+  const uniqueEmail = email || `spec.${Date.now()}.${Math.random().toString(36).slice(2, 6)}@zowad.test`;
+  await authService.registerSpecialist({
+    name,
+    email: uniqueEmail,
+    password: 'password123',
+    specialty,
+    phone: ''
+  });
+  const spec = dataService.specialists().find(s => s.email === uniqueEmail)!;
+  dataService.setSpecialistActive(spec.id, true);
+  await authService.loginWithEmail(uniqueEmail, 'password123');
+  return dataService.specialists().find(s => s.id === spec.id)!;
+}
+
+describe('AuthService (Firebase Email Auth & Activation Workflow)', () => {
   let authService: AuthService;
   let dataService: DataService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     storageMap.clear();
-    TestBed.configureTestingModule({
+    await TestBed.configureTestingModule({
+      imports: [App, AdminSpecialistsComponent],
       providers: [AuthService, DataService]
-    });
+    }).compileComponents();
     dataService = TestBed.inject(DataService);
     authService = TestBed.inject(AuthService);
   });
@@ -241,83 +265,123 @@ describe('AuthService', () => {
     expect(authService.isAuthenticated()).toBe(false);
   });
 
-  it('should log in as single Admin Ahmed Khaled Abdel-Sattar with password 01098898774', () => {
-    const wrong = authService.loginAsAdmin('wrong-pass');
-    expect(wrong.success).toBe(false);
-    expect(authService.isAuthenticated()).toBe(false);
+  it('should log in Admin Ahmed Khaled via ahmed.k.abdulsattar@gmail.com as active admin immediately', async () => {
+    const badEmail = await authService.loginWithEmail('not-an-email', '123456');
+    expect(badEmail.success).toBe(false);
 
-    const result = authService.loginAsAdmin('01098898774');
+    const shortPass = await authService.loginWithEmail(ADMIN_EMAIL, '123');
+    expect(shortPass.success).toBe(false);
+
+    const result = await authService.loginWithEmail(ADMIN_EMAIL, 'adminPass123');
     expect(result.success).toBe(true);
-    expect(authService.currentUser()?.name).toBe('أحمد خالد عبدالستار');
+    expect(authService.currentUser()?.email).toBe(ADMIN_EMAIL);
     expect(authService.isAdmin()).toBe(true);
-    expect(authService.currentUser()?.role).toBe('admin');
+    expect(authService.isActiveUser()).toBe(true);
+    expect(authService.isPendingActivation()).toBe(false);
   });
 
-  it('should find specialist by name with Arabic normalization and titles', () => {
-    const spec = dataService.addSpecialist('د. أميرة الشاذلي', 'تخاطب', '01122334455');
+  it('should register new specialist as inactive, block workspace with WhatsApp 01028777709 gate, and unlock when Admin activates', async () => {
+    const reg = await authService.registerSpecialist({
+      name: 'سارة محمود',
+      email: 'sara@zowad.test',
+      password: 'saraPassword',
+      specialty: 'تخاطب',
+      phone: '01012345678'
+    });
 
-    const found1 = authService.findSpecialistByName('اميرة الشاذلي');
-    expect(found1).toBeDefined();
-    expect(found1?.id).toBe(spec.id);
+    expect(reg.success).toBe(true);
+    expect(reg.isPendingActivation).toBe(true);
+    expect(authService.isPendingActivation()).toBe(true);
+    expect(authService.isActiveUser()).toBe(false);
 
-    const found2 = authService.findSpecialistByName('أَمِيرَة الشَّاذْلِي');
-    expect(found2).toBeDefined();
-    expect(found2?.id).toBe(spec.id);
+    // WhatsApp activation link must target 01028777709 (20102877709)
+    const waUrl = authService.getAdminWhatsAppUrl();
+    expect(waUrl).toContain('https://wa.me/20102877709?text=');
+
+    // App component renders activation gate and hides workspace tabs
+    const appFixture = TestBed.createComponent(App);
+    appFixture.detectChanges();
+    const appEl = appFixture.nativeElement as HTMLElement;
+    expect(appEl.querySelector('.activation-gate-card')).not.toBeNull();
+    expect(appEl.querySelector('.btn-whatsapp-activate')?.getAttribute('href')).toContain('20102877709');
+    expect(appEl.querySelector('app-attendance')).toBeNull();
+
+    // Admin activates specialist
+    const specId = authService.currentUser()!.id;
+    dataService.setSpecialistActive(specId, true);
+    appFixture.detectChanges();
+
+    expect(authService.isPendingActivation()).toBe(false);
+    expect(authService.isActiveUser()).toBe(true);
+    expect(appEl.querySelector('.activation-gate-card')).toBeNull();
+    expect(appEl.querySelector('app-attendance')).not.toBeNull();
+
+    // Admin deactivates specialist -> immediately locked out again
+    dataService.setSpecialistActive(specId, false);
+    appFixture.detectChanges();
+    expect(authService.isPendingActivation()).toBe(true);
+    expect(appEl.querySelector('.activation-gate-card')).not.toBeNull();
   });
 
-  it('should handle first-time specialist password setup and permanent login', () => {
-    const spec = dataService.addSpecialist('هيثم سامي', 'تنمية مهارات', '');
-    expect(spec.isPasswordSet).toBe(false);
+  it('should classify active and inactive specialists in AdminSpecialistsComponent and support activation/deactivation', async () => {
+    // Register two specialists (both start inactive)
+    await authService.registerSpecialist({
+      name: 'أخصائي 1',
+      email: 'spec1@zowad.test',
+      password: 'password123',
+      specialty: 'تخاطب',
+      phone: '01011111111'
+    });
+    await authService.logout();
 
-    const success = authService.setPasswordAndLogin(spec.id, 'mySecretPass123');
-    expect(success).toBe(true);
+    await authService.registerSpecialist({
+      name: 'أخصائي 2',
+      email: 'spec2@zowad.test',
+      password: 'password123',
+      specialty: 'تنمية مهارات',
+      phone: '01022222222'
+    });
+    await authService.logout();
 
-    expect(authService.currentUser()?.name).toBe('هيثم سامي');
-    expect(authService.isSpecialist()).toBe(true);
+    // Admin signs in
+    await authService.loginWithEmail(ADMIN_EMAIL, 'adminPass123');
 
-    const updatedSpec = dataService.getSpecialistById(spec.id);
-    expect(updatedSpec?.isPasswordSet).toBe(true);
-    expect(updatedSpec?.password).toBe('mySecretPass123');
+    const fixture = TestBed.createComponent(AdminSpecialistsComponent);
+    const comp = fixture.componentInstance;
+
+    expect(comp.allSpecialists().length).toBe(2);
+    expect(comp.inactiveSpecialists().length).toBe(2);
+    expect(comp.activeSpecialists().length).toBe(0);
+
+    // Activate specialist 1
+    const spec1 = comp.allSpecialists().find(s => s.email === 'spec1@zowad.test')!;
+    comp.activateSpecialist(spec1);
+
+    expect(comp.activeSpecialists().length).toBe(1);
+    expect(comp.inactiveSpecialists().length).toBe(1);
+
+    comp.setStatusTab('active');
+    expect(comp.filteredSpecialists().map(s => s.email)).toEqual(['spec1@zowad.test']);
+
+    comp.setStatusTab('inactive');
+    expect(comp.filteredSpecialists().map(s => s.email)).toEqual(['spec2@zowad.test']);
+
+    // Deactivate specialist 1 via DataService (confirm bypass in test)
+    dataService.setSpecialistActive(spec1.id, false);
+    expect(comp.activeSpecialists().length).toBe(0);
+    expect(comp.inactiveSpecialists().length).toBe(2);
   });
 
-  it('should support logging out cleanly', () => {
-    authService.loginAsAdmin('01098898774');
+  it('should support logging out cleanly and stripping undefined for Firestore writes', async () => {
+    await authService.loginWithEmail(ADMIN_EMAIL, 'adminPass123');
     expect(authService.isAuthenticated()).toBe(true);
 
-    authService.logout();
+    await authService.logout();
     expect(authService.currentUser()).toBeNull();
     expect(authService.isAuthenticated()).toBe(false);
-  });
 
-  it('should support unified login for admin and specialists without exposing admin mode', () => {
-    // 1. Admin login via unified form
-    const adminRes = authService.loginUnified('أحمد خالد عبدالستار', '01098898774');
-    expect(adminRes.success).toBe(true);
-    expect(authService.isAdmin()).toBe(true);
-    authService.logout();
-
-    // 2. Specialist first time password setting via unified form
-    const spec = dataService.addSpecialist('فاطمة', 'تخاطب', '');
-    const specRes = authService.loginUnified('فاطمة', 'fatmaPass');
-    expect(specRes.success).toBe(true);
-    expect(authService.currentUser()?.name).toBe('فاطمة');
-    expect(authService.isSpecialist()).toBe(true);
-    authService.logout();
-
-    // 3. Specialist English name login with auto-transliteration
-    const spec2 = dataService.addSpecialist('سارة محمود', 'تخاطب', '');
-    authService.setPasswordAndLogin(spec2.id, 'saraPass123');
-    authService.logout();
-
-    const englishLoginRes = authService.loginUnified('Sara Mahmoud', 'saraPass123');
-    expect(englishLoginRes.success).toBe(true);
-    expect(authService.currentUser()?.name).toBe('سارة محمود');
-    authService.logout();
-
-    // 4. Admin English name login with auto-transliteration
-    const adminEnglishRes = authService.loginUnified('Ahmed Khaled', '01098898774');
-    expect(adminEnglishRes.success).toBe(true);
-    expect(authService.isAdmin()).toBe(true);
+    const cleaned = stripUndefined({ a: 1, b: undefined, nested: { x: 'ok', y: undefined } });
+    expect(cleaned).toEqual({ a: 1, nested: { x: 'ok' } });
   });
 });
 
@@ -335,8 +399,8 @@ describe('ChildrenComponent Privacy & Specialist Isolation', () => {
     dataService = TestBed.inject(DataService);
   });
 
-  it('should not expose children when unauthenticated or to admin or across specialists', () => {
-    const spec1 = dataService.addSpecialist('سارة', 'تخاطب', '');
+  it('should not expose children when unauthenticated or to admin or across specialists', async () => {
+    const spec1 = await loginActiveSpecialist(authService, dataService, 'سارة', 'تخاطب', 'sara1@zowad.test');
     dataService.addChild({
       name: 'كريم',
       age: 5,
@@ -346,6 +410,7 @@ describe('ChildrenComponent Privacy & Specialist Isolation', () => {
       specialistId: spec1.id,
       notes: ''
     });
+    await authService.logout();
 
     const fixture = TestBed.createComponent(ChildrenComponent);
     const comp = fixture.componentInstance;
@@ -356,7 +421,7 @@ describe('ChildrenComponent Privacy & Specialist Isolation', () => {
     expect(comp.filteredChildren().length).toBe(0);
 
     // 2. Admin logged in: 0 children visible initially (cannot see specialist 1 children)
-    authService.loginAsAdmin('01098898774');
+    await authService.loginWithEmail(ADMIN_EMAIL, 'adminPass123');
     expect(authService.isAdmin()).toBe(true);
     expect(comp.filteredChildren().length).toBe(0);
 
@@ -373,21 +438,19 @@ describe('ChildrenComponent Privacy & Specialist Isolation', () => {
     expect(comp.filteredChildren()[0].name).toBe('علي');
 
     // 3. Specialist 2 logged in: 0 children visible (cannot see Admin or Specialist 1 children)
-    const spec2 = dataService.addSpecialist('محمود', 'سلوك', '');
-    authService.setPasswordAndLogin(spec2.id, 'pass123');
+    const spec2 = await loginActiveSpecialist(authService, dataService, 'محمود', 'سلوك', 'mahmoud@zowad.test');
     expect(authService.currentUser()?.id).toBe(spec2.id);
     expect(comp.filteredChildren().length).toBe(0);
 
     // 4. Specialist 1 logged in: sees only their own child
-    authService.setPasswordAndLogin(spec1.id, 'pass123');
+    await authService.loginWithEmail('sara1@zowad.test', 'password123');
     expect(authService.currentUser()?.id).toBe(spec1.id);
     expect(comp.filteredChildren().length).toBe(1);
     expect(comp.filteredChildren()[0].name).toBe('كريم');
   });
 
-  it('should automatically default day filter to today and classify children by scheduleDays', () => {
-    const spec = dataService.addSpecialist('سارة', 'تخاطب', '');
-    authService.setPasswordAndLogin(spec.id, 'pass123');
+  it('should automatically default day filter to today and classify children by scheduleDays', async () => {
+    const spec = await loginActiveSpecialist(authService, dataService, 'سارة', 'تخاطب');
 
     const todayName = getArabicDayName();
     const otherDay = todayName === 'السبت' ? 'الأحد' : 'السبت';
@@ -672,11 +735,12 @@ describe('Child Schedule Days & Attend/Cancel/No Show & Cover Sessions', () => {
     expect(session.durationMinutes).toBe(45);
   });
 
-  it('should compute monthly-only analytics with No Show billable, Cover details, and child detail modal', () => {
+  it('should compute monthly-only analytics with No Show billable, Cover details, and child detail modal', async () => {
     dataService.setPriceCalculationEnabled(true);
     dataService.setDefaultSessionPrice(200);
 
-    const spec = dataService.addSpecialist('أحمد سامي', 'تخاطب', '');
+    const authService = TestBed.inject(AuthService);
+    const spec = await loginActiveSpecialist(authService, dataService, 'أحمد سامي', 'تخاطب');
     const child = dataService.addChild({
       name: 'كريم هاني',
       age: 7,
@@ -713,9 +777,6 @@ describe('Child Schedule Days & Attend/Cancel/No Show & Cover Sessions', () => {
 
     // October 2026 session (different month — must NOT appear in November analytics)
     dataService.recordAttendance(child.id, spec.id, '2026-10-20', 'attended');
-
-    const authService = TestBed.inject(AuthService);
-    authService.setPasswordAndLogin(spec.id, 'pass123');
 
     const fixture = TestBed.createComponent(DashboardComponent);
     const comp = fixture.componentInstance;
@@ -781,12 +842,11 @@ describe('New Features: Undo, Manual Reordering, Free-Time Gaps, Days/Children R
     langService.setLanguage('ar');
   });
 
-  it('should undo an accidentally recorded session and restore all calculations cleanly', () => {
+  it('should undo an accidentally recorded session and restore all calculations cleanly', async () => {
     dataService.setPriceCalculationEnabled(true);
     dataService.setDefaultSessionPrice(150);
 
-    const spec = dataService.addSpecialist('منى علي', 'تخاطب', '');
-    authService.setPasswordAndLogin(spec.id, 'pass123');
+    const spec = await loginActiveSpecialist(authService, dataService, 'منى علي', 'تخاطب');
     const child = dataService.addChild({
       name: 'آدم طارق',
       age: 5,
@@ -867,9 +927,8 @@ describe('New Features: Undo, Manual Reordering, Free-Time Gaps, Days/Children R
     expect(computeEffectiveEndTime('09:30', undefined, 45)).toBe('10:15');
   });
 
-  it('should display scheduled children for selected date, detect free-time gap, and support manual Up/Down reordering', () => {
-    const spec = dataService.addSpecialist('سارة', 'تخاطب', '');
-    authService.setPasswordAndLogin(spec.id, 'pass123');
+  it('should display scheduled children for selected date, detect free-time gap, and support manual Up/Down reordering', async () => {
+    const spec = await loginActiveSpecialist(authService, dataService, 'سارة', 'تخاطب');
 
     // Pick a known Saturday: 2026-11-14 is Saturday
     const saturdayKey = '2026-11-14';
@@ -946,10 +1005,9 @@ describe('New Features: Undo, Manual Reordering, Free-Time Gaps, Days/Children R
     expect(comp.dailyScheduleItems().map(i => i.name)).toEqual(['الطفل الأول', 'الطفل الثاني']);
   });
 
-  it('should support adding an extra Cover child via Cover modal on a custom Cover date without adding to permanent children', () => {
+  it('should support adding an extra Cover child via Cover modal on a custom Cover date without adding to permanent children', async () => {
     const specA = dataService.addSpecialist('د. حسام', 'تخاطب', '');
-    const specB = dataService.addSpecialist('أ. ندى', 'تنمية مهارات', '');
-    authService.setPasswordAndLogin(specB.id, 'pass123');
+    const specB = await loginActiveSpecialist(authService, dataService, 'أ. ندى', 'تنمية مهارات');
 
     // Specialist A has a cancelled session for their own child on 2026-12-05
     const childA = dataService.addChild({
@@ -1045,11 +1103,10 @@ describe('New Features: Undo, Manual Reordering, Free-Time Gaps, Days/Children R
     });
   });
 
-  it('should reset stale fields when switching Cover child/mode, preserve coveredSpecialistId, and reject negative prices', () => {
+  it('should reset stale fields when switching Cover child/mode, preserve coveredSpecialistId, and reject negative prices', async () => {
     const specA = dataService.addSpecialist('د. حسام', 'تخاطب', '');
-    const specB = dataService.addSpecialist('أ. ندى', 'تنمية مهارات', '');
     const specC = dataService.addSpecialist('أ. كريم', 'سلوك', '');
-    authService.setPasswordAndLogin(specB.id, 'pass123');
+    const specB = await loginActiveSpecialist(authService, dataService, 'أ. ندى', 'تنمية مهارات');
 
     const childA = dataService.addChild({
       name: 'طفل أ',
@@ -1152,9 +1209,8 @@ describe('New Features: Undo, Manual Reordering, Free-Time Gaps, Days/Children R
     expect(dataService.getSessionsForDate('2026-12-11')[0].specialistId).toBe(specA.id);
   });
 
-  it('should not bake stale default price when pricing is disabled, and should scope FinanceComponent by selected month', () => {
-    const spec = dataService.addSpecialist('سارة', 'تخاطب', '');
-    authService.setPasswordAndLogin(spec.id, 'pass123');
+  it('should not bake stale default price when pricing is disabled, and should scope FinanceComponent by selected month', async () => {
+    const spec = await loginActiveSpecialist(authService, dataService, 'سارة', 'تخاطب');
 
     // Enable pricing, set default 200, then DISABLE pricing
     dataService.setPriceCalculationEnabled(true);
@@ -1204,9 +1260,8 @@ describe('New Features: Undo, Manual Reordering, Free-Time Gaps, Days/Children R
     expect(childComp.getSessionBillablePrice(cancelledSess)).toBe(0);
   });
 
-  it('should handle cross-year month navigation and non-overlapping KPI child counts in DashboardComponent', () => {
-    const spec = dataService.addSpecialist('سارة', 'تخاطب', '');
-    authService.setPasswordAndLogin(spec.id, 'pass123');
+  it('should handle cross-year month navigation and non-overlapping KPI child counts in DashboardComponent', async () => {
+    const spec = await loginActiveSpecialist(authService, dataService, 'سارة', 'تخاطب');
     const child = dataService.addChild({
       name: 'يوسف',
       age: 6,

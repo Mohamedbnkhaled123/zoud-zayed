@@ -5,6 +5,8 @@ import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../services/toast.service';
 import { LanguageService } from '../../services/language.service';
 
+export type AuthModalMode = 'login' | 'register';
+
 @Component({
   selector: 'app-auth-modal',
   standalone: true,
@@ -19,30 +21,47 @@ export class AuthModalComponent {
 
   @Output() closeModal = new EventEmitter<void>();
 
-  nameInput = signal<string>('');
-  passwordInput = signal<string>('');
-  errorMessage = signal<string>('');
+  mode = signal<AuthModalMode>('login');
 
-  onNameChange(name: string): void {
-    this.nameInput.set(name);
+  // Shared fields
+  emailInput = signal<string>('');
+  passwordInput = signal<string>('');
+
+  // Registration-only fields
+  nameInput = signal<string>('');
+  specialtyInput = signal<string>('');
+  phoneInput = signal<string>('');
+  confirmPasswordInput = signal<string>('');
+
+  errorMessage = signal<string>('');
+  infoMessage = signal<string>('');
+
+  setMode(nextMode: AuthModalMode): void {
+    this.mode.set(nextMode);
     this.errorMessage.set('');
+    this.infoMessage.set('');
   }
 
-  handleLogin(): void {
-    const name = this.nameInput().trim();
+  clearMessages(): void {
+    this.errorMessage.set('');
+    this.infoMessage.set('');
+  }
+
+  async handleLogin(): Promise<void> {
+    this.clearMessages();
+    const email = this.emailInput().trim();
     const password = this.passwordInput();
 
-    if (!name) {
-      this.errorMessage.set(this.lang.t('auth.errName'));
+    if (!email) {
+      this.errorMessage.set(this.lang.t('auth.errInvalidEmail'));
       return;
     }
-
     if (!password) {
       this.errorMessage.set(this.lang.t('auth.errPassword'));
       return;
     }
 
-    const res = this.authService.loginUnified(name, password);
+    const res = await this.authService.loginWithEmail(email, password);
     if (res.success) {
       this.closeModal.emit();
     } else {
@@ -50,11 +69,62 @@ export class AuthModalComponent {
     }
   }
 
-  handleLogout(): void {
-    this.authService.logout();
-    this.nameInput.set('');
+  async handleRegister(): Promise<void> {
+    this.clearMessages();
+    const name = this.nameInput().trim();
+    const email = this.emailInput().trim();
+    const password = this.passwordInput();
+    const confirmPass = this.confirmPasswordInput();
+
+    if (!name) {
+      this.errorMessage.set(this.lang.t('auth.errName'));
+      return;
+    }
+    if (!email) {
+      this.errorMessage.set(this.lang.t('auth.errInvalidEmail'));
+      return;
+    }
+    if (!password || password.length < 6) {
+      this.errorMessage.set(this.lang.t('auth.errWeakPassword'));
+      return;
+    }
+    if (password !== confirmPass) {
+      this.errorMessage.set(this.lang.t('auth.errPasswordMismatch'));
+      return;
+    }
+
+    const res = await this.authService.registerSpecialist({
+      name,
+      email,
+      password,
+      specialty: this.specialtyInput().trim(),
+      phone: this.phoneInput().trim()
+    });
+
+    if (res.success) {
+      this.closeModal.emit();
+    } else {
+      this.errorMessage.set(res.message);
+    }
+  }
+
+  async handleForgotPassword(): Promise<void> {
+    this.clearMessages();
+    const email = this.emailInput().trim();
+    const res = await this.authService.sendPasswordReset(email);
+    if (res.success) {
+      this.infoMessage.set(res.message);
+    } else {
+      this.errorMessage.set(res.message);
+    }
+  }
+
+  async handleLogout(): Promise<void> {
+    await this.authService.logout();
+    this.emailInput.set('');
     this.passwordInput.set('');
-    this.errorMessage.set('');
+    this.confirmPasswordInput.set('');
+    this.clearMessages();
   }
 
   onDismiss(): void {

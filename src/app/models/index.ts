@@ -1,10 +1,13 @@
 export interface Specialist {
   id: string;
   name: string;
+  email: string;
   specialty: string;
   phone: string;
+  role?: 'admin' | 'specialist';
+  isActive: boolean;
   password?: string;
-  isPasswordSet: boolean;
+  isPasswordSet?: boolean;
   createdAt: string;
 }
 
@@ -67,9 +70,16 @@ export interface SessionRecord {
 export interface CurrentUser {
   id: string;
   name: string;
+  email: string;
   role: 'admin' | 'specialist';
+  isActive: boolean;
   specialty?: string;
   phone?: string;
+}
+
+export interface UserCloudSettings {
+  enablePriceCalculation: boolean;
+  defaultSessionPrice: number;
 }
 
 export interface SystemSettings {

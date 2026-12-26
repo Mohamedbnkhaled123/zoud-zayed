@@ -111,8 +111,9 @@
       </div>
     </div>
 
-    <!-- Navigation Bar -->
-    <nav class="nav-bar" [class.nav-bar-open]="mobileMenuOpen">
+    <!-- Navigation Bar (Hidden while specialist account is pending activation) -->
+    @if (!authService.isPendingActivation()) {
+      <nav class="nav-bar" [class.nav-bar-open]="mobileMenuOpen">
       @if (authService.currentUser(); as user) {
         <div class="mobile-drawer-user-card">
           <div class="user-avatar-circle">
@@ -210,6 +211,7 @@
           </button>
         }
       </div>
-    </nav>
+      </nav>
+    }
   </div>
 </header>

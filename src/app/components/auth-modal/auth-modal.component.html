@@ -9,13 +9,38 @@
           <line x1="3" y1="10" x2="21" y2="10"></line>
         </svg>
       </div>
-      <h2 class="auth-heading">{{ lang.t('auth.title') }}</h2>
+      <h2 class="auth-heading">
+        {{ mode() === 'login' ? lang.t('auth.title') : lang.t('auth.registerTitle') }}
+      </h2>
 
-      <button type="button" class="btn-close-auth" (click)="onDismiss()" [title]="lang.t('common.close')" [attr.aria-label]="lang.t('common.close')">
+      <button
+        type="button"
+        class="btn-close-auth"
+        (click)="onDismiss()"
+        [title]="lang.t('common.close')"
+        [attr.aria-label]="lang.t('common.close')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
           <line x1="18" y1="6" x2="6" y2="18"></line>
           <line x1="6" y1="6" x2="18" y2="18"></line>
         </svg>
+      </button>
+    </div>
+
+    <!-- Mode Switcher: Sign In vs Register -->
+    <div class="auth-mode-tabs">
+      <button
+        type="button"
+        class="auth-mode-tab"
+        [class.active]="mode() === 'login'"
+        (click)="setMode('login')">
+        {{ lang.t('auth.tabLogin') }}
+      </button>
+      <button
+        type="button"
+        class="auth-mode-tab"
+        [class.active]="mode() === 'register'"
+        (click)="setMode('register')">
+        {{ lang.t('auth.tabRegister') }}
       </button>
     </div>
 
@@ -32,24 +57,84 @@
         </div>
       }
 
+      @if (mode() === 'register') {
+        <div class="register-notice">
+          {{ lang.t('auth.registerNotice') }}
+        </div>
+
+        <div class="field-wrap">
+          <label class="field-label">{{ lang.t('auth.nameLabel') }}</label>
+          <div class="input-icon-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="input-icon">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <input
+              type="text"
+              class="form-control auth-input"
+              [placeholder]="lang.t('auth.namePlaceholder')"
+              [ngModel]="nameInput()"
+              (ngModelChange)="nameInput.set($event); clearMessages()" />
+          </div>
+        </div>
+
+        <div class="auth-form-row">
+          <div class="field-wrap flex-1">
+            <label class="field-label">{{ lang.t('auth.specialtyLabel') }}</label>
+            <input
+              type="text"
+              class="form-control"
+              [placeholder]="lang.t('auth.specialtyPlaceholder')"
+              [ngModel]="specialtyInput()"
+              (ngModelChange)="specialtyInput.set($event)" />
+          </div>
+
+          <div class="field-wrap flex-1">
+            <label class="field-label">{{ lang.t('auth.phoneLabel') }}</label>
+            <input
+              type="tel"
+              class="form-control ltr-input"
+              dir="ltr"
+              [placeholder]="lang.t('auth.phonePlaceholder')"
+              [ngModel]="phoneInput()"
+              (ngModelChange)="phoneInput.set($event)" />
+          </div>
+        </div>
+      }
+
+      <!-- Email -->
       <div class="field-wrap">
-        <label class="field-label">{{ lang.t('auth.nameLabel') }}</label>
+        <label class="field-label">{{ lang.t('auth.emailLabel') }}</label>
         <div class="input-icon-box">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="input-icon">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-            <circle cx="12" cy="7" r="4"></circle>
+            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+            <polyline points="22,6 12,13 2,6"></polyline>
           </svg>
           <input
-            type="text"
-            class="form-control auth-input"
-            [placeholder]="lang.t('auth.nameLabel')"
-            [ngModel]="nameInput()"
-            (ngModelChange)="onNameChange($event)" />
+            type="email"
+            class="form-control auth-input ltr-input"
+            dir="ltr"
+            autocomplete="email"
+            [placeholder]="lang.t('auth.emailPlaceholder')"
+            [ngModel]="emailInput()"
+            (ngModelChange)="emailInput.set($event); clearMessages()" />
         </div>
       </div>
 
+      <!-- Password -->
       <div class="field-wrap">
-        <label class="field-label">{{ lang.t('auth.passwordLabel') }}</label>
+        <div class="label-action-row">
+          <label class="field-label">{{ lang.t('auth.passwordLabel') }}</label>
+          @if (mode() === 'login') {
+            <button
+              type="button"
+              class="forgot-pass-link"
+              [disabled]="authService.isSubmitting()"
+              (click)="handleForgotPassword()">
+              {{ lang.t('auth.forgotPassword') }}
+            </button>
+          }
+        </div>
         <div class="input-icon-box">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="input-icon">
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
@@ -57,21 +142,62 @@
           </svg>
           <input
             type="password"
-            class="form-control auth-input"
-            [placeholder]="lang.t('auth.passwordLabel')"
+            class="form-control auth-input ltr-input"
+            dir="ltr"
+            [autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
+            [placeholder]="lang.t('auth.passwordPlaceholder')"
             [ngModel]="passwordInput()"
-            (ngModelChange)="passwordInput.set($event)"
-            (keyup.enter)="handleLogin()" />
+            (ngModelChange)="passwordInput.set($event); clearMessages()"
+            (keyup.enter)="mode() === 'login' ? handleLogin() : handleRegister()" />
         </div>
       </div>
+
+      @if (mode() === 'register') {
+        <div class="field-wrap">
+          <label class="field-label">{{ lang.t('auth.confirmPasswordLabel') }}</label>
+          <div class="input-icon-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="input-icon">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <input
+              type="password"
+              class="form-control auth-input ltr-input"
+              dir="ltr"
+              autocomplete="new-password"
+              [placeholder]="lang.t('auth.confirmPasswordLabel')"
+              [ngModel]="confirmPasswordInput()"
+              (ngModelChange)="confirmPasswordInput.set($event); clearMessages()"
+              (keyup.enter)="handleRegister()" />
+          </div>
+        </div>
+      }
 
       @if (errorMessage()) {
         <div class="error-banner">{{ errorMessage() }}</div>
       }
 
-      <button type="button" class="btn btn-primary btn-block" (click)="handleLogin()">
-        {{ lang.t('auth.submitBtn') }}
-      </button>
+      @if (infoMessage()) {
+        <div class="info-banner">{{ infoMessage() }}</div>
+      }
+
+      @if (mode() === 'login') {
+        <button
+          type="button"
+          class="btn btn-primary btn-block"
+          [disabled]="authService.isSubmitting()"
+          (click)="handleLogin()">
+          {{ authService.isSubmitting() ? lang.t('auth.loadingBtn') : lang.t('auth.submitBtn') }}
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="btn btn-primary btn-block"
+          [disabled]="authService.isSubmitting()"
+          (click)="handleRegister()">
+          {{ authService.isSubmitting() ? lang.t('auth.loadingBtn') : lang.t('auth.registerBtn') }}
+        </button>
+      }
     </div>
   </div>
 </div>

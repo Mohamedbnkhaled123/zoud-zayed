@@ -8,7 +8,7 @@ import { ChildrenComponent } from './components/children/children.component';
 import { AttendanceComponent } from './components/attendance/attendance.component';
 import { AdminSpecialistsComponent } from './components/admin-specialists/admin-specialists.component';
 import { AuthModalComponent } from './components/auth-modal/auth-modal.component';
-import { AuthService } from './services/auth.service';
+import { AuthService, ADMIN_WHATSAPP_NUMBER } from './services/auth.service';
 import { LanguageService } from './services/language.service';
 
 @Component({
@@ -35,6 +35,7 @@ export class App {
   // Days Log is the primary default home page
   readonly currentTab = signal<ActiveTab>('days');
   readonly isAuthModalOpen = signal<boolean>(false);
+  readonly adminWhatsappNumber = ADMIN_WHATSAPP_NUMBER;
 
   constructor() {
     effect(() => {
